@@ -1,6 +1,8 @@
 # МяуCraft · Боря Edition
 
-[Скачать релиз](https://github.com/ProximityDevProject/BoryaMine/releases/tag/v2.0.0) · [Сайт и интерактивный дом](https://proximitydevproject.github.io/BorysMineSite/)
+[Скачать релиз](https://github.com/ProximityDevProject/BoryaMine/releases/tag/v2.0.0) · [Скачать автономную страницу с 3D-домом](https://raw.githubusercontent.com/ProximityDevProject/BorysMineSite/main/index.html) · [Сайт](https://github.com/ProximityDevProject/BorysMineSite)
+
+![Главное меню](Menu-2.0.png)
 
 Версия 2.0.0 для одиночного выживания. Разработчик доработки «Наш дневник» — GG_godd. Разработчик оригинального мода «Боря» 1.0.0 — DoNila.
 
