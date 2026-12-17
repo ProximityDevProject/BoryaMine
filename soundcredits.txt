@@ -1,0 +1,8 @@
+Meow.ogg — Dan Crosby (Dcrosby), Silas, unchanged, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Meow.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
+Cat purring.ogg — Peter Hull, CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Cat_purring.ogg
+https://creativecommons.org/licenses/by-sa/4.0/
+purr1, purr2, purr3 — excerpts at 10, 20 and 30 seconds, filtered, normalized, faded and encoded as mono Vorbis. These adaptations are released under CC BY-SA 4.0.
+Rubik — The Rubik Project Authors, SIL OFL 1.1. Static weights 550 and 900, renamed. See Borya-Rubik-OFL.txt.

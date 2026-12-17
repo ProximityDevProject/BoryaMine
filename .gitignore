@@ -1,0 +1,6 @@
+*.jar
+*.zip
+*.class
+*.log
+.gradle/
+build/
