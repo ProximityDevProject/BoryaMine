@@ -51,6 +51,8 @@ public class Journal implements ClientModInitializer {
   static final int[] colors={0x38695d,0x965036,0x42587c,0x8c4a49,0x755180,0x355d65,0x78623a,0x865035,0x415381,0x7d3445};
   static final int L=14,R=164,W=124;
   String choice="";
+  final Map<Integer,String> drafts=new HashMap<>();
+  void keepDraft(){if(edit!=null)drafts.put(slot,edit.getText());}
   String[] d;int x,y,ticks,chapter=-1;
   net.minecraft.client.gui.widget.TextFieldWidget edit;
   Diary(String[] data){super(Text.literal("Наш дневник"));d=data;}
@@ -58,7 +60,7 @@ public class Journal implements ClientModInitializer {
   public void tick(){if(++ticks%60==0)send("refresh");}
   void turn(int target){
    if(target<0||target>=left.length||target==tab)return;
-   choice="";tab=target;chapter=-1;edit=null;setFocused(null);clearChildren();init();
+   keepDraft();choice="";tab=target;chapter=-1;edit=null;setFocused(null);clearChildren();init();
    client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.ITEM_BOOK_PAGE_TURN,1f,.5f));
   }
   void save(){
@@ -92,7 +94,14 @@ public class Journal implements ClientModInitializer {
      c.fill(x+1,y,x+w-1,y+h-2,hot?0xffffcd71:0xffeed8a6);
      c.fill(x+1,y,x+w-1,y+1,0xffffefc7);
     }
-    var txt=getMessage();var m=c.getMatrices();m.push();m.translate(x+w/2,y+h/2-1,0);
+    var txt=getMessage();
+    if(txt.getString().startsWith("✓ ")){
+     int a=x+4,b=y+h/2;
+     c.fill(a,b,a+2,b+2,0xff236348);c.fill(a+2,b+2,a+4,b+4,0xff236348);
+     for(int i=0;i<3;i++)c.fill(a+4+i,b-i*2,a+6+i,b+2-i*2,0xff236348);
+     txt=Text.literal(txt.getString().substring(2));x+=12;w-=12;
+    }
+    var m=c.getMatrices();m.push();m.translate(x+w/2,y+h/2-1,0);
     float scale=Math.min(1f,(w-4f)/Math.max(1,font.getWidth(txt)));m.scale(scale,scale,1);
     c.drawText(font,txt,-font.getWidth(txt)/2,-4,shade==0?INK:0xfff9df,false);m.pop();
    }
@@ -107,13 +116,13 @@ public class Journal implements ClientModInitializer {
     if(act.startsWith("#")){turn(Integer.parseInt(act.substring(1)));return;}
     if(act.equals("save")){save();return;}
     if(act.equals("prior")||act.equals("after")){
-     slot=Math.floorMod(slot+(act.equals("prior")?-1:1),8);edit.setText(d[57+2*slot]);return;
+     keepDraft();slot=Math.floorMod(slot+(act.equals("prior")?-1:1),8);edit.setText(drafts.getOrDefault(slot,d[57+2*slot]));return;
     }
     if(act.equals("backstory")||act.equals("nextstory")){
      choice="";chapter=act.equals("nextstory")&&chapter==5?num(43):Math.clamp(chapter+(act.equals("backstory")?-1:1),0,Math.min(5,num(43)));
      setFocused(null);clearChildren();init();return;
     }
-    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild|wear[0-4]|extend[0-2]|stopextend|investigate|keeper|wanderer"))close();
+    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild|wear[0-4]|extend[0-2]|pauseextend|stopextend|investigate|keeper|wanderer"))close();
     send(act);
    });
    if(help!=null)btn.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(help)));
@@ -174,7 +183,7 @@ public class Journal implements ClientModInitializer {
      }
      full(L,116,"Материалы","supplies","Показать список в чате");full(L,144,"Улучшить дом","#10",null);full(R,144,"К отчёту","#6",null);
     }
-    case 8->{for(int i=0;i<5;i++)full(L,36+i*25,(i==num(44)?"✓ ":d[45].charAt(i)=='0'?"· ":"")+Trails.clothes[i],"wear"+i,Trails.locks[i]);}
+    case 8->{for(int i=0;i<5;i++)full(L,36+i*25,(i==num(44)?"✓ ":d[45].charAt(i)=='0'?"Закрыто · ":"")+Trails.clothes[i],"wear"+i,Trails.locks[i]);}
     case 9->{
      if(chapter<0)chapter=num(43);
      if(chapter>0)btn(L,149,58,"Ранее","backstory",null);
@@ -191,14 +200,17 @@ public class Journal implements ClientModInitializer {
      }else full(R,143,"К текущей главе","#9",null);
     }
     case 10->{
-     if(num(48)==0)for(int j=0;j<3;j++)full(L,59+j*26,(d[50].charAt(j)=='1'?"✓ ":"")+Trails.projects[j],"extend"+j,Trails.costs[j]+". Нажми, чтобы начать.");
-     else full(L,119,"Остановить","stopextend","Установленные блоки останутся.");
+     if(num(48)==0)for(int j=0;j<3;j++){
+      boolean done=d[50].charAt(j)=='1';
+      full(L,59+j*26,(done?"✓ ":"")+Trails.projects[j],"extend"+j,done?"Готово":Trails.costs[j]+". Нажми, чтобы начать.");
+     }
+     else {full(L,98,d[49].equals("На паузе")?"Продолжить":"Пауза","pauseextend","Сохранить ход работ");full(L,119,"Остановить","stopextend","Установленные блоки останутся.");}
      full(L,147,"К дому","#7",null);
     }
     case 11->{
-     btn(L,145,57,"Ранее","prior","Несохранённый текст будет сброшен.");btn(L+62,145,62,"Дальше","after","Несохранённый текст будет сброшен.");
-     edit=new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer,x+R+2,y+48,W-5,14,Text.literal("Запись в дневнике"));
-     edit.setMaxLength(64);edit.setDrawsBackground(false);edit.setEditableColor(INK);edit.setText(d[57+slot*2]);
+     btn(L,145,57,"Ранее","prior","Черновики хранятся до закрытия дневника.");btn(L+62,145,62,"Дальше","after","Черновики хранятся до закрытия дневника.");
+     keepDraft();edit=new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer,x+R+2,y+48,W-5,14,Text.literal("Запись в дневнике"));
+     edit.setMaxLength(64);edit.setDrawsBackground(false);edit.setEditableColor(0xfff3cf);edit.setText(drafts.getOrDefault(slot,d[57+slot*2]));
      addDrawableChild(edit);full(R,145,"Сохранить","save","Enter · Пустая строка удалит запись. Хранится в этом мире.");
     }
    }
@@ -297,8 +309,8 @@ public class Journal implements ClientModInitializer {
     case 11->{
      line(c,L,32,"Лист "+(slot+1)+" из 8",TEAL);line(c,L,46,d[58+2*slot],FAINT);
      para(c,L,60,6,d[57+2*slot].isBlank()?"Пока нет записи.":d[57+2*slot],INK);
-     line(c,R,32,"До 64 знаков · Enter",TEAL);
-     fill(c,R,45,W,16,0xffe6d3aa);para(c,R,74,4,edit.getText(),INK);
+     line(c,R,32,edit.getText().length()+" / 64 · "+(edit.getText().equals(d[57+2*slot])?"На листе":"Черновик"),TEAL);
+     fill(c,R,45,W,16,0xff453128);para(c,R,74,4,edit.getText(),INK);
      line(c,R,131,"Пустая строка удалит запись",RUST);
     }
    }

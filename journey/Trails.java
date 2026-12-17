@@ -144,12 +144,13 @@ final class Trails {
    var q=spot(id,k);String error=blocked(q);if(!error.isEmpty())return error;
    if(k%2==0&&!l.w.getBlockState(q.down()).isSideSolidFullSquare(l.w,q.down(),Direction.UP))return "Нужна опора · "+q.down().toShortString();
   }
-  l.n.putInt("annex",id+1);l.n.putInt("part",0);l.n.putString("upgradeWait","");
+  l.n.remove("annexPaused");l.n.putInt("annex",id+1);l.n.putInt("part",0);l.n.putString("upgradeWait","");
   l.n.putInt("annexDir",l.w.getBlockState(BlockPos.fromLong(l.n.getLong("cabin"))).get(BedBlock.FACING).getHorizontal());
   return "Начинаю · "+projects[id];
  }
  void build(){
   int id=l.i("annex")-1;if(id<0||id>=stations.length)return;
+  if(l.yes("annexPaused"))return;
   if(!safe()){l.n.putString("upgradeWait","Жду у дома");return;}
   if(l.n.getInt("annexDir")!=l.w.getBlockState(BlockPos.fromLong(l.n.getLong("cabin"))).get(BedBlock.FACING).getHorizontal()){l.n.putString("upgradeWait","Кровать перенесена");return;}
   int k=l.i("part");var q=spot(id,k);var block=stations[id][k];
@@ -174,6 +175,10 @@ final class Trails {
    if(!unlocked(id))message=locks[id];
    else{l.n.putInt("outfit",id);message=clothes[id];}
   }else if(a.matches("extend[0-2]"))message=start(a.charAt(6)-48);
+  else if(a.equals("pauseextend")&&l.i("annex")>0){
+   boolean pause=!l.yes("annexPaused");l.n.putBoolean("annexPaused",pause);
+   l.n.putString("upgradeWait",pause?"На паузе":"");message=pause?"На паузе":"Продолжаю";
+  }
   else if(a.equals("stopextend")){l.n.remove("annex");l.n.remove("upgradeWait");message="Работа остановлена. Блоки оставлены.";}
   else return false;
   l.p.sendMessage(net.minecraft.text.Text.literal(message),true);

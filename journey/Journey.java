@@ -55,7 +55,7 @@ public class Journey implements ModInitializer {
    String value=content.substring(1).strip();char slot=content.charAt(0);
    life.n.putString("memo"+slot,value);
    life.n.putString("date"+slot,value.isBlank()?"":"День "+life.day+" · "+life.p.getBlockPos().toShortString());
-   life.page(false);
+   life.page(true);
   });
 
   ServerLifecycleEvents.SERVER_STARTED.register(s->{
