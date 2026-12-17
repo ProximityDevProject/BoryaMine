@@ -1,6 +1,6 @@
 # МяуCraft · Боря Edition
 
-[Скачать релиз](https://github.com/ProximityDevProject/BoryaMine/releases/tag/v2.0.0) · [Скачать автономную страницу с 3D-домом](https://raw.githubusercontent.com/ProximityDevProject/BorysMineSite/main/index.html) · [Сайт](https://github.com/ProximityDevProject/BorysMineSite)
+[Скачать релиз](https://github.com/ProximityDevProject/BoryaMine/releases/tag/v2.0.0) · [Скачать сайт с 3D-домом (ZIP)](https://github.com/ProximityDevProject/BorysMineSite/archive/refs/heads/main.zip) · [Сайт](https://github.com/ProximityDevProject/BorysMineSite)
 
 ![Главное меню](Menu-2.0.png)
 
