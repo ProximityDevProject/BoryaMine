@@ -1,9 +1,9 @@
 import json,zipfile
-with zipfile.ZipFile('borya.jar') as old, zipfile.ZipFile('journey-i.jar') as new,zipfile.ZipFile('Borya-Journey-2.0.0.jar','w',8) as out:
+with zipfile.ZipFile('borya.jar') as old, zipfile.ZipFile('journey-i.jar') as new,zipfile.ZipFile('Borya-Journey-2.1.0.jar','w',8) as out:
  for f in old.namelist():
   v=old.read(f)
   if f=='fabric.mod.json':
-   m=json.loads(v);m['version']='2.0.0';m['name']='МяуCraft · Боря Edition'
+   m=json.loads(v);m['version']='2.1.0';m['name']='МяуCraft · Боря Edition'
    m["description"]="Боря в выживании. Дневник, поручения, свой дом и совместные экспедиции."
    m["icon"]="assets/boryajourney/face.png"
    m['authors']=['GG_godd'];m['mixins'].append({'config':'borya.signature.json','environment':'client'})

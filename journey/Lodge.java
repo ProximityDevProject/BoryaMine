@@ -182,6 +182,7 @@ final class Lodge {
   int x=center.getX(),z=center.getZ(),y=center.getY();
   l.b.дом().поставить(new HomeMemory.Дом(x+.5,z+.5,y,y+3,
     new float[]{x-3,x+4,x+4,x-3},new float[]{z-3,z-3,z+4,z+4},HomeGuess.Ступень.ДОМ,1,true,l.now,l.p.getUuid()));
+  for(int id=0;id<3;id++)l.n.remove("upgrade"+id);
   l.n.putLong("oven",at(2,1,1).asLong());l.n.putLong("cabin",head.asLong());l.n.remove("permit");l.note("Дом Бори · "+head.toShortString());
   l.feel("В восторге",1800);l.speak("Какой уютный дом! Спасибо тебе!");
   w.spawnParticles(ParticleTypes.HAPPY_VILLAGER,center.getX()+.5,y+5,center.getZ()+.5,36,1.8,.7,1.8,.04);return "";
@@ -213,6 +214,7 @@ final class Lodge {
   l.p.sendMessage(net.minecraft.text.Text.literal("§7Весь список доступен в истории чата."),false);
  }
  static void request(Journey.Life l,boolean build){
+  if(l.i("annex")!=0){l.say("Сначала заверши улучшение дома.");return;}
   if(l.yes("building")){l.say(progress(l));return;}
   if(!l.w.getServer().isSingleplayer()||l.w.getRegistryKey()!=World.OVERWORLD||!l.p.getAbilities().allowModifyWorld||l.b.distanceTo(l.p)>10){l.say("Нужен обычный мир, одиночная игра и Боря рядом.");return;}
   if(l.b.кровать().несёт()||l.b.свояШахта().вПоходе()||l.b.дрова()!=null){l.say("Дай мне закончить дело.");return;}

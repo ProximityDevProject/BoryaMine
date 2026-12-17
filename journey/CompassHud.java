@@ -14,12 +14,12 @@ final class CompassHud {
  static void init(){
   var toggle=KeyBindingHelper.registerKeyBinding(new KeyBinding("Боря · Вид панели",79,"McFriend"));
   ClientTickEvents.END_CLIENT_TICK.register(c->{
-   if(c.player==null)d=null;
+   if(c.player==null){d=null;Outfit.entity=-1;Outfit.style=0;}
    while(toggle.wasPressed())mode=(mode+1)%3;
   });
   HudRenderCallback.EVENT.register((c,dt)->draw(c));
  }
- static void update(String s){d=s.split("\n",-1);updated=Util.getMeasuringTimeMs();}
+ static void update(String s){d=s.split("\n",-1);updated=Util.getMeasuringTimeMs();if(d.length>=13){Outfit.entity=val(11);Outfit.style=val(12);}}
  static int val(int i){return Integer.parseInt(d[i]);}
  static void bar(DrawContext c,int x,int y,int w,int v,int max,int col){
   c.fill(x,y,x+w,y+2,0xff35495a);
@@ -27,7 +27,7 @@ final class CompassHud {
  }
  static void draw(DrawContext c){
   var mc=MinecraftClient.getInstance();
-  if(d==null||d.length!=11||mode==2||mc.currentScreen!=null||mc.options.hudHidden||mc.getDebugHud().shouldShowDebugHud()||mc.player==null||mc.player.isSpectator()||Util.getMeasuringTimeMs()-updated>3800)return;
+  if(d==null||d.length<11||mode==2||mc.currentScreen!=null||mc.options.hudHidden||mc.getDebugHud().shouldShowDebugHud()||mc.player==null||mc.player.isSpectator()||Util.getMeasuringTimeMs()-updated>3800)return;
   var f=mc.textRenderer;var m=c.getMatrices();m.push();m.translate(6,6,0);
   float k=mc.getWindow().getScaledWidth()<410?.82f:1f;m.scale(k,k,1);
   int h=mode==1?19:51;

@@ -34,6 +34,11 @@ public class Journey implements ModInitializer {
   static final PacketCodec<RegistryByteBuf,Page> CODEC=PacketCodec.tuple(PacketCodecs.STRING,Page::data,Page::new);
   public Id<Page> getId(){return ID;}
  }
+ public record Memo(String data) implements CustomPayload {
+  public static final Id<Memo> ID=new Id<>(Identifier.of("mcfriend","memo"));
+  static final PacketCodec<RegistryByteBuf,Memo> CODEC=PacketCodec.tuple(PacketCodecs.STRING,Memo::data,Memo::new);
+  public Id<Memo> getId(){return ID;}
+ }
  static class Book extends PersistentState {
   NbtCompound root;
   Book(NbtCompound n){root=n;}
@@ -42,6 +47,16 @@ public class Journey implements ModInitializer {
  }
  public void onInitialize(){
   Voice.init();
+  PayloadTypeRegistry.playC2S().register(Memo.ID,Memo.CODEC);
+  ServerPlayNetworking.registerGlobalReceiver(Memo.ID,(packet,ctx)->{
+   String content=packet.data();
+   if(content.isEmpty()||content.length()>65||content.charAt(0)<'0'||content.charAt(0)>'7'||content.chars().anyMatch(c->Character.isISOControl(c)||c==167))return;
+   var life=new Life(ctx.player());
+   String value=content.substring(1).strip();char slot=content.charAt(0);
+   life.n.putString("memo"+slot,value);
+   life.n.putString("date"+slot,value.isBlank()?"":"День "+life.day+" · "+life.p.getBlockPos().toShortString());
+   life.page(false);
+  });
 
   ServerLifecycleEvents.SERVER_STARTED.register(s->{
    var world=s.getOverworld();
@@ -68,9 +83,10 @@ public class Journey implements ModInitializer {
     if(!player.isAlive()||player.isSpectator())continue;
     var book=s.getOverworld().getPersistentStateManager().getOrCreate(Book.TYPE,"borya_journey");
     boolean building=book.root.getCompound(player.getUuidAsString()).getBoolean("building");
-    if(s.getTicks()%20==0||building){
+    if(s.getTicks()%20==0||building||s.getTicks()%10==0&&book.root.getCompound(player.getUuidAsString()).getInt("annex")>0){
      var life=new Life(player);
      if(building)Lodge.step(life);
+     if(life.i("annex")>0)new Trails(life).build();
      if(s.getTicks()%20==0&&ServerPlayNetworking.canSend(player,Page.ID))life.hud();
     }
    }
@@ -202,6 +218,7 @@ public class Journey implements ModInitializer {
    if(near&&!active("hurt")&&!b.злится()){feel(favorite?"В восторге":"Радуется",1200);if(favorite){love(1);speak("Это моё любимое дело! Ещё бы разок.");}}
   }
   String status(){
+   if(i("annex")>0)return "Дом · "+Trails.projects[i("annex")-1]+" "+i("part")+"/4";
    if(yes("building"))return Lodge.progress(this);
    if(b==null)return "Боря далеко";
    var m=b.свояШахта().поход();var r=b.дрова();
@@ -318,7 +335,7 @@ public class Journey implements ModInitializer {
    var msg=String.join("\n","hud",mood(),b==null?"—":(int)b.distanceTo(p)+" м",task,
     b==null?"-1":""+(int)b.getHealth(),b==null?"20":""+(int)b.getMaxHealth(),
     b==null?"-1":""+(int)b.meters().value("сытость"),b==null?"-1":""+(int)b.meters().value("энергия"),
-    ""+i("bond"),""+(yes("building")?i("built"):j>=0?i("progress"):0),""+(yes("building")?i("total"):j>=0?goals[j]:0));
+    ""+i("bond"),""+(yes("building")?i("built"):j>=0?i("progress"):0),""+(yes("building")?i("total"):j>=0?goals[j]:0),""+(b==null?-1:b.getId()),""+i("outfit"));
    ServerPlayNetworking.send(p,new Page(msg));
   }
   void page(boolean refresh){
@@ -346,6 +363,7 @@ public class Journey implements ModInitializer {
    lines.add(b==null?"-1":""+(int)b.getHealth());lines.add(b==null?"20":""+(int)b.getMaxHealth());
    lines.add(b==null?"-1":""+(int)b.meters().value("сытость"));lines.add(b==null?"-1":""+(int)b.meters().value("энергия"));
    lines.add(yes("building")?(yes("paused")?"paused":"building"):"idle");
+   new Trails(this).append(lines);
    lines.add(refresh?"tick":"open");
    if(ServerPlayNetworking.canSend(p,Page.ID))ServerPlayNetworking.send(p,new Page(String.join("\n",lines)));
    else say(pos()+" · "+lines.get(5));
@@ -354,6 +372,7 @@ public class Journey implements ModInitializer {
    if(a.equals("refresh")){page(true);return 1;}
    if(a.equals("menu")){page(false);return 1;}
    if(!p.isAlive()||p.isSpectator())return 0;
+   if(new Trails(this).handle(a))return 1;
    if(Set.of("mute","off","track").contains(a)){n.putBoolean(a,!yes(a));page(false);return 1;}
    if(yes("building")){
     if(a.equals("pausebuild")){n.putBoolean("paused",!yes("paused"));page(false);return 1;}
@@ -536,6 +555,7 @@ public class Journey implements ModInitializer {
    }
   }
   void tick(){
+   new Trails(this).tick();
    if(!yes("hello")){n.putBoolean("hello",true);n.putInt("points",2);say("Нажми J — у нас есть планы и два очка навыков!");}
    signal();watch();progress();Expedition.tick(this);Lodge.smoke(this);
    if(active("permit")&&w.getRegistryKey()==World.OVERWORLD&&p.getBlockPos().isWithinDistance(BlockPos.fromLong(n.getLong("site")),12))Lodge.saved(this).preview();

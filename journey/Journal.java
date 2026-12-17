@@ -15,16 +15,17 @@ public class Journal implements ClientModInitializer {
  static int tab; static KeyBinding key;
  static void send(String a){var p=MinecraftClient.getInstance().player;if(p!=null)p.networkHandler.sendChatCommand("bfriend "+a);}
  public void onInitializeClient(){
-  CompassHud.init();
+  CompassHud.init();Outfit.init();
   net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(CatWindow::icon);
   key=KeyBindingHelper.registerKeyBinding(new KeyBinding("Боря · Дневник",74,"McFriend"));
   ClientTickEvents.END_CLIENT_TICK.register(c->{while(key.wasPressed())if(c.player!=null&&c.currentScreen==null)send("menu");});
   ClientPlayNetworking.registerGlobalReceiver(Journey.Page.ID,(pkt,ctx)->ctx.client().execute(()->{
    if(pkt.data().startsWith("hud\n")){CompassHud.update(pkt.data());return;}
+   if(pkt.data().split("\n",-1).length<80)return;
    if(pkt.data().endsWith("\ntick")){
     if(ctx.client().currentScreen instanceof Diary diary){
      String[] next=pkt.data().split("\n",-1);
-     if(!next[41].equals(diary.d[41])||!next[32].equals(diary.d[32])||!next[35].equals(diary.d[35])||!next[24].equals(diary.d[24]))ctx.client().setScreen(new Diary(next));
+     if(tab!=11&&(!next[48].equals(diary.d[48])||!next[50].equals(diary.d[50])||!next[41].equals(diary.d[41])||!next[32].equals(diary.d[32])||!next[35].equals(diary.d[35])||!next[24].equals(diary.d[24])))ctx.client().setScreen(new Diary(next));
      else diary.d=next;
     }
     return;
@@ -41,134 +42,266 @@ public class Journal implements ClientModInitializer {
    if(a.isEmpty())return true;send(a);return false;
   });
  }
+ static int slot;
  static class Diary extends Screen {
-  String[] d;int x,y;int ticks;
-  public void tick(){if(++ticks%60==0)send("refresh");}
+  static final int INK=0x43332a,TEAL=0x225d54,RUST=0x963c2b,FAINT=0x745839;
+  static final String[] tabs={"Боря","Цели","Умения","Дела","Память","Поход","Отчёт","Дом","Стиль","Сюжет"};
+  static final String[] left={"Мой спутник","План на день","Мои навыки","В дорогу","Наши дни","Вылазки","Полевой отчёт","Дом Бори","Гардероб","Маяки тихой долины","Улучшения","Запись"};
+  static final String[] right={"Сегодня","Выбор цели","Вместе","Забота","Особые места","В лагере","Вести","Экспедиции","У зеркала","Следующая улика","Материалы","Мои строки"};
+  static final int[] colors={0x38695d,0x965036,0x42587c,0x8c4a49,0x755180,0x355d65,0x78623a,0x865035,0x415381,0x7d3445};
+  static final int L=14,R=164,W=124;
+  String choice="";
+  String[] d;int x,y,ticks,chapter=-1;
+  net.minecraft.client.gui.widget.TextFieldWidget edit;
   Diary(String[] data){super(Text.literal("Наш дневник"));d=data;}
   public boolean shouldPause(){return false;}
+  public void tick(){if(++ticks%60==0)send("refresh");}
+  void turn(int target){
+   if(target<0||target>=left.length||target==tab)return;
+   choice="";tab=target;chapter=-1;edit=null;setFocused(null);clearChildren();init();
+   client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.ITEM_BOOK_PAGE_TURN,1f,.5f));
+  }
+  void save(){
+   if(edit!=null&&ClientPlayNetworking.canSend(Journey.Memo.ID))
+    ClientPlayNetworking.send(new Journey.Memo(""+slot+edit.getText()));
+  }
   public boolean keyPressed(int code,int scan,int mods){
+   if(edit!=null&&edit.isFocused()){
+    if(code==257||code==335){save();return true;}
+    if(code==256){setFocused(null);return true;}
+    return super.keyPressed(code,scan,mods);
+   }
    if(key.matchesKey(code,scan)){close();return true;}
+   if(code==263||code==266||code==262||code==267){turn(tab+(code==263||code==266?-1:1));return true;}
    return super.keyPressed(code,scan,mods);
   }
-  static class TabButton extends ButtonWidget {
-   final boolean selected;
-   TabButton(int x,int y,int w,String label,boolean selected,PressAction action){
-    super(x,y,w,18,Text.literal(label),action,DEFAULT_NARRATION_SUPPLIER);this.selected=selected;
+  static class Bookmark extends ButtonWidget {
+   final int shade;
+   Bookmark(int x,int y,int w,String label,int shade,PressAction action){
+    super(x,y,w,shade==0?16:18,Text.literal(label),action,DEFAULT_NARRATION_SUPPLIER);this.shade=shade;
    }
    protected void renderWidget(DrawContext c,int mx,int my,float delta){
     var font=MinecraftClient.getInstance().textRenderer;
-    Hearth.tile(c,getX(),getY(),getWidth(),18,selected,isHovered()||isFocused());
-    var txt=getMessage();var m=c.getMatrices();m.push();m.translate(getX()+getWidth()/2,getY()+8,0);
-    float scale=Math.min(1f,(getWidth()-6f)/Math.max(1,font.getWidth(txt)));m.scale(scale,scale,1);
-    c.drawText(font,txt,-font.getWidth(txt)/2,-4,selected?0x41200c:0xecfaff,!selected);m.pop();
+    int x=getX(),y=getY(),w=getWidth(),h=getHeight();
+    boolean hot=isHovered()||isFocused();
+    if(shade!=0){
+     c.fill(x,y+1,x+w,y+h,0xff402721);c.fill(x+1,y,x+w-1,y+h-1,hot?0xffbd703c:0xff000000|shade);
+     c.fill(x+2,y+1,x+w-2,y+2,0x65fff8d8);
+    }else{
+     c.fill(x,y+1,x+w,y+h,hot?0xff8a4c26:0xffb18a57);
+     c.fill(x+1,y,x+w-1,y+h-2,hot?0xffffcd71:0xffeed8a6);
+     c.fill(x+1,y,x+w-1,y+1,0xffffefc7);
+    }
+    var txt=getMessage();var m=c.getMatrices();m.push();m.translate(x+w/2,y+h/2-1,0);
+    float scale=Math.min(1f,(w-4f)/Math.max(1,font.getWidth(txt)));m.scale(scale,scale,1);
+    c.drawText(font,txt,-font.getWidth(txt)/2,-4,shade==0?INK:0xfff9df,false);m.pop();
    }
   }
-  void button(int dx,int dy,int w,String text,String act,String help){
-   var btn=new TabButton(x+dx,y+dy,w,text,act.equals("#"+tab)||(tab==7&&act.equals("#6")),v->{
-    if(act.startsWith("#")){tab=act.charAt(1)-48;clearChildren();init();return;}
-    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild"))close();
+  void btn(int dx,int dy,int w,String text,String act,String help){
+   boolean bookmark=dy<0;
+   int t=bookmark?Integer.parseInt(act.substring(1)):0;
+   boolean chosen=bookmark&&(tab==t||tab==10&&t==7||tab==11&&t==4);
+   var btn=new Bookmark(x+dx,y+dy-(chosen?3:0),w,text,bookmark?chosen?0xb76a27:colors[t]:0,v->{
+    if(act.startsWith("pick")){choice=act.substring(4);setFocused(null);clearChildren();init();return;}
+    if(act.equals("#9")&&tab==9){choice="";chapter=-1;setFocused(null);clearChildren();init();return;}
+    if(act.startsWith("#")){turn(Integer.parseInt(act.substring(1)));return;}
+    if(act.equals("save")){save();return;}
+    if(act.equals("prior")||act.equals("after")){
+     slot=Math.floorMod(slot+(act.equals("prior")?-1:1),8);edit.setText(d[57+2*slot]);return;
+    }
+    if(act.equals("backstory")||act.equals("nextstory")){
+     choice="";chapter=act.equals("nextstory")&&chapter==5?num(43):Math.clamp(chapter+(act.equals("backstory")?-1:1),0,Math.min(5,num(43)));
+     setFocused(null);clearChildren();init();return;
+    }
+    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild|wear[0-4]|extend[0-2]|stopextend|investigate|keeper|wanderer"))close();
     send(act);
    });
    if(help!=null)btn.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(help)));
    addDrawableChild(btn);
   }
+  void full(int side,int dy,String text,String act,String help){btn(side,dy,W,text,act,help);}
+  int num(int idx){return Integer.parseInt(d[idx]);}
   protected void init(){
-   x=width/2-148;y=height/2-105;
-   int t=0;for(String s:List.of("Боря","Цели","Умения","Дела","Память","Поход","Отчёт")){
-    button(5+t*41,24,40,s,"#"+t,null);t++;}
+   x=width/2-150;y=height/2-91;
+   for(int t=0;t<tabs.length;t++)btn(1+t*30,-15,29,tabs[t],"#"+t,left[t]);
+   if(tab>0)btn(L,172,26,"←","#"+(tab-1),"Назад · ←");
+   if(tab<11)btn(R+W-26,172,26,"→","#"+(tab+1),"Вперёд · →");
    switch(tab){
-    case 0->{button(9,148,90,"Поговорить","talk",null);button(102,148,90,"Угостить","gift","Яблоко, хлеб, морковь или жареная треска в руке");button(195,148,90,d[11],"track",null);
-     button(9,169,90,d[9],"mute",null);button(102,169,90,d[10],"off",null);button(195,169,90,"Лагерь","base","Записать координаты текущего места");}
-    case 1->{int cycle=Integer.parseInt(d[19]);for(int a=0;a<4;a++){
-     int j=cycle*4+a;button(10,73+a*22,276,(d[20].equals(""+j)?"§e› ":d[21].charAt(j)=='1'?"§a✓ ":"")+Journey.tasks[j]+" · "+Journey.goals[j],"j"+j,"Выбрать цель. Прогресс другой цели сбросится.");}
-     button(10,164,276,"Другие маршруты  "+(cycle+1)+" / 5   ›","next",null);}
-    case 2->{button(10,169,276,"Слаженность · "+d[26]+"/5  (цена 2 очка)","master","Расходует два очка. Боря медленнее устаёт и раньше сможет снова тебя лечить.");for(int a=0;a<10;a++)button(10+a%2*140,67+a/2*20,136,(d[6].charAt(a)=='1'?"§a✓ ":"+ ")+Journey.perks[a],"s"+a,Journey.hints[a]);}
-    case 3->{String[] names={"За мной","Домой","Найди еду","За дровами","Не следуй","Поделись едой","Испеки хлеб","Покорми пару","Похвалить","Успокоить","Извиниться","Пошутить"};
+    case 0->{
+     full(R,83,"Поговорить","talk",null);full(R,102,"Угостить","gift","Яблоко, хлеб, морковь или жареная треска в руке");
+     btn(R,121,60,d[11],"track",null);btn(R+64,121,60,"Лагерь","base","Записать координаты текущего места");
+     btn(R,140,60,d[9],"mute",null);btn(R+64,140,60,d[10],"off",null);
+    }
+    case 1->{
+     int cycle=num(19);
+     for(int a=0;a<4;a++){
+      int j=cycle*4+a;
+      full(R,32+a*25,(num(20)==j?"› ":d[21].charAt(j)=='1'?"✓ ":"")+Journey.tasks[j]+" · "+Journey.goals[j],"j"+j,Journey.tasks[j]+". При смене цели прогресс сбросится.");
+     }
+     full(R,140,"Другие цели   "+(cycle+1)+" / 5   ›","next",null);
+    }
+    case 2->{
+     for(int a=0;a<10;a++)full(a%2==0?L:R,44+a/2*21,(d[6].charAt(a)=='1'?"✓ ":"+ ")+Journey.perks[a],"s"+a,Journey.hints[a]);
+     full(R,151,"Слаженность · "+d[26]+"/5","master","Цена — 2 очка. Боря медленнее устаёт и раньше сможет снова тебя лечить.");
+    }
+    case 3->{
+     String[] names={"За мной","Домой","Найди еду","За дровами","Не следуй","Поделись едой","Испеки хлеб","Покорми пару","Похвалить","Успокоить","Извиниться","Пошутить"};
      String[] acts="follow home food wood stop share meal herd praise calm sorry joke".split(" ");
-     for(int a=0;a<12;a++)button(10+a%2*140,51+a/2*23,136,names[a],acts[a],null);}
-    case 6->{
-     button(10,166,135,"Дом и экспедиции","#7","Разметить дом или выбрать маршрут");
-     button(150,166,136,d[33],"voice","Кошачий голос в новых репликах. Обычный, тихий или выключен.");
+     for(int a=0;a<12;a++)full(a<6?L:R,32+a%6*22,names[a],acts[a],null);
     }
-    case 7->{
-     if(d.length>=43&&!d[41].equals("idle")){
-      boolean paused=d[41].equals("paused");
-      button(10,68,135,paused?"Продолжить":"Пауза","pausebuild","Материалы списываются по одному во время работы.");
-      if(paused)button(150,68,136,"Отменить стройку","abortbuild","Поставленные блоки останутся. Разметку придётся сделать заново.");
-      else button(150,68,136,"Запасы","supplies","Проверить оставшиеся материалы");
-     }else{
-     button(10,68,135,"Разметить","plot","Встань перед участком и посмотри на землю. Передняя ступенька появится на выбранном блоке. Разметка держится минуту.");
-     button(150,68,136,"Построить","house","Проверить материалы и построить дом на размеченном участке. Кровать станет Бориной.");}
-     if(d.length>=43&&!d[41].equals("idle")){button(10,112,276,"К состоянию Бори","#0",null);}else if(d[32].equals("0")){
-      button(10,112,89,"Биомы","route1","Посетите два биома и отойдите на 128 блоков от старта. Вернитесь вместе.");
-      button(103,112,89,"Деревня","route2","Найдите жителя в деревне за 96 блоков и вернитесь к старту.");
-      button(196,112,90,"Вершина","route3","Поднимитесь на 32 блока вверх под открытым небом в 96 блоках от старта и вернитесь.");
-     }else button(10,112,276,"Завершить без награды","canceltrip","Остановить текущую экспедицию.");
-     button(10,166,135,"Материалы","supplies","Показать список в чате");button(150,166,136,"К отчёту","#6",null);
-    }
+    case 4->{full(L,149,"Позвать в старый мир","invite","Только для одиночного мира без встречи с Борей. Сначала сделай копию мира.");full(R,149,"Мои записи","#11",null);}
     case 5->{
      String[] names={"В шахту","Короткий поход","Дрова · 16","Дрова · 64","Вернись","Поделись рудой","Сложи в бочку","Поставь фонарь"};
      String[] actions="mine shortmine wood logs recall ore sort build".split(" ");
      String[] tips={d[24].isEmpty()?"Обычная норма руды по уровню":d[24],d[24].isEmpty()?"До 6 блоков руды, если нет дождя":d[24],"Число зависит от топора","Для хорошего топора. Со слабым инструментом принесёт меньше","Отозвать из шахты или с рубки в радиусе 128 блоков","Передать часть добычи, когда доступно через R","Посмотри на закрытую бочку без замка. Складывает из рюкзака игрока только обычные блоки тех видов, что уже есть внутри. Панель быстрого доступа не затрагивается.","Возьми 2 дубовых забора и фонарь. Посмотри на верх свободного блока рядом."};
-     for(int a=0;a<8;a++)button(10+a%2*140,88+a/2*24,136,names[a],actions[a],tips[a]);
+     for(int a=0;a<8;a++)full(a<4?L:R,73+a%4*24,names[a],actions[a],tips[a]);
     }
-    case 4->button(10,167,276,"Позвать в старый мир","invite","Только одиночная игра без встречи. Сначала сделай копию мира. Для миров, в которых раньше не было мода.");
+    case 6->{full(L,148,"Дом и экспедиции","#7",null);full(R,148,d[33],"voice","Обычный голос, тихий режим или отключение новых звуков.");}
+    case 7->{
+     if(!d[41].equals("idle")){
+      boolean paused=d[41].equals("paused");
+      full(L,76,paused?"Продолжить":"Пауза","pausebuild","Материалы списываются по одному.");
+      if(paused)full(L,96,"Отменить стройку","abortbuild","Поставленные блоки останутся. Разметку придётся сделать заново.");
+      full(R,91,"К состоянию Бори","#0",null);
+     }else{
+      full(L,76,"Разметить","plot","Посмотри на землю под ступенькой. Разметка держится минуту. Площадка 9×9.");
+      full(L,96,"Построить","house","Проверить материалы и начать стройку. Кровать станет Бориной.");
+      if(num(32)==0){
+       full(R,76,"Биомы","route1","Посетите два биома и отойдите на 128 блоков. Вернитесь вместе.");
+       full(R,96,"Деревня","route2","Найдите жителя в деревне за 96 блоков и вернитесь к старту.");
+       full(R,116,"Вершина","route3","Поднимитесь на 32 блока вверх под открытым небом в 96 блоках от старта и вернитесь.");
+      }else full(R,96,"Завершить без награды","canceltrip","Остановить экспедицию.");
+     }
+     full(L,116,"Материалы","supplies","Показать список в чате");full(L,144,"Улучшить дом","#10",null);full(R,144,"К отчёту","#6",null);
+    }
+    case 8->{for(int i=0;i<5;i++)full(L,36+i*25,(i==num(44)?"✓ ":d[45].charAt(i)=='0'?"· ":"")+Trails.clothes[i],"wear"+i,Trails.locks[i]);}
+    case 9->{
+     if(chapter<0)chapter=num(43);
+     if(chapter>0)btn(L,149,58,"Ранее","backstory",null);
+     if(chapter<num(43))btn(L+64,149,60,"Дальше","nextstory",null);
+     if(chapter==num(43)){
+      if(chapter<5)full(R,143,"Исследовать","investigate","Предмет останется у тебя. Боря должен быть рядом.");
+      if(chapter==5&&!choice.isEmpty()){
+       full(R,122,choice.equals("keeper")?"Стать Хранителем":"Стать Следопытом",choice,"Подтвердить навсегда");
+       full(R,143,"Передумать","pick",null);
+      }else if(chapter==5){
+       full(R,122,"Хранитель","pickkeeper","Окончательный выбор. Хлеб у дома.");
+       full(R,143,"Следопыт","pickwanderer","Окончательный выбор. Опыт за экспедиции.");
+      }
+     }else full(R,143,"К текущей главе","#9",null);
+    }
+    case 10->{
+     if(num(48)==0)for(int j=0;j<3;j++)full(L,59+j*26,(d[50].charAt(j)=='1'?"✓ ":"")+Trails.projects[j],"extend"+j,Trails.costs[j]+". Нажми, чтобы начать.");
+     else full(L,119,"Остановить","stopextend","Установленные блоки останутся.");
+     full(L,147,"К дому","#7",null);
+    }
+    case 11->{
+     btn(L,145,57,"Ранее","prior","Несохранённый текст будет сброшен.");btn(L+62,145,62,"Дальше","after","Несохранённый текст будет сброшен.");
+     edit=new net.minecraft.client.gui.widget.TextFieldWidget(textRenderer,x+R+2,y+48,W-5,14,Text.literal("Запись в дневнике"));
+     edit.setMaxLength(64);edit.setDrawsBackground(false);edit.setEditableColor(INK);edit.setText(d[57+slot*2]);
+     addDrawableChild(edit);full(R,145,"Сохранить","save","Enter · Пустая строка удалит запись. Хранится в этом мире.");
+    }
    }
   }
-  void meter(DrawContext c,int dx,int dy,int w,int value,int max,int tint){
-   int v=Math.clamp(value,0,Math.max(1,max));
-   c.fill(x+dx,y+dy,x+dx+w,y+dy+4,0xff2b445d);
-   c.fill(x+dx,y+dy,x+dx+w*v/Math.max(1,max),y+dy+4,tint);
-   for(int a=1;a<10;a++){int xx=x+dx+w*a/10;c.fill(xx,y+dy,xx+1,y+dy+4,0xff0b192a);}
+  void fill(DrawContext c,int a,int b,int w,int h,int color){c.fill(x+a,y+b,x+a+w,y+b+h,color);}
+  void text(DrawContext c,int dx,int dy,int w,String s,int color){
+   if(s.isEmpty())return;
+   var m=c.getMatrices();m.push();m.translate(x+dx,y+dy,0);
+   float f=Math.min(1f,(float)w/Math.max(1,textRenderer.getWidth(s)));m.scale(f,f,1);
+   c.drawText(textRenderer,s,0,0,color,false);m.pop();
   }
-  void stat(DrawContext c,int dx,String name,int index,int max,int tint){
-   int value=Integer.parseInt(d[index]);
-   c.drawTextWithShadow(textRenderer,name+" "+(value<0?"—":value+"/"+max),x+dx,y+77,0xe7f6ff);
-   meter(c,dx,89,86,value,max,tint);
+  void line(DrawContext c,int side,int dy,String s,int color){text(c,side,dy,W,s,color);}
+  void para(DrawContext c,int side,int dy,int limit,String s,int color){
+   var rows=textRenderer.wrapLines(Text.literal(s),W);
+   float f=Math.min(1,limit/(float)Math.max(1,rows.size()));
+   var m=c.getMatrices();m.push();m.translate(x+side,y+dy,0);m.scale(f,f,1);
+   if(f<1)rows=textRenderer.wrapLines(Text.literal(s),(int)(W/f));
+   int row=0;for(var txt:rows)c.drawText(textRenderer,txt,0,14*row++,color,false);m.pop();
   }
-  void line(DrawContext c,int off,String s,int color){
-   float scale=Math.clamp(274f/Math.max(1,textRenderer.getWidth(s)),.8f,1f);
-   var m=c.getMatrices();m.push();m.translate(x+11,y+off,0);m.scale(scale,scale,1);
-   c.drawTextWithShadow(textRenderer,textRenderer.trimToWidth(s,(int)(274/scale)),0,0,color);m.pop();
+  void bar(DrawContext c,int dy,String label,int value,int max,int tint){
+   line(c,L,dy,label+"   "+(value<0?"—":value+"/"+max),INK);
+   fill(c,L,dy+11,W,4,0xffd9c49b);fill(c,L,dy+11,W*Math.clamp(value,0,max)/Math.max(1,max),4,0xff000000|tint);
+   for(int a=1;a<10;a++)fill(c,L+W*a/10,dy+11,1,4,0xfffaebc9);
+  }
+  void paper(DrawContext c){
+   fill(c,-6,-5,312,209,0x990c0908);fill(c,-5,-6,310,206,0xff321e18);fill(c,-4,-5,308,204,0xff78412d);
+   for(int j=0;j<300;j+=6)fill(c,j,196,3,1,0xffe6ad67);
+   fill(c,-1,1,302,194,0xffab774b);fill(c,0,0,300,193,0xffffedc4);fill(c,1,2,298,190,0xffcbb084);
+   c.fillGradient(x+2,y,x+298,y+190,0xfffff4d8,0xfff7e6bf);
+   for(int j=0;j<12;j++){
+    fill(c,149-j,0,1,191,((75-j*6)<<24)|0x704126);
+    fill(c,150+j,0,1,191,((95-j*8)<<24)|0x704126);
+   }
+   fill(c,149,0,1,193,0xff875832);fill(c,151,1,1,187,0x66fff7dd);
+   for(int j=7;j<187;j+=19){fill(c,148,j,4,2,0xff825e46);fill(c,147,j,6,1,0xffe4c08c);}
+   for(int page=0;page<2;page++){
+    int side=page==0?L:R;
+    for(int row=0;row<11;row++)fill(c,side-8,28+14*row,W+11,1,0x407499a5);
+    fill(c,side-4,5,1,176,0x5bc26b58);fill(c,side,24,W,1,0xffc99363);
+    Hearth.paw(c,x+side+5,y+14,0xff994431,-12,.95f);
+    text(c,side+15,10,89,page==0?left[tab]:tab==9&&chapter>=6?"Эпилог":right[tab],RUST);
+    text(c,side+49,175,48,"— "+(2*tab+page+1)+" —",FAINT);
+   }
+   fill(c,268,-1,9,20,0xff963a34);fill(c,270,0,1,17,0xffcc7252);
+   for(int i=0;i<4;i++){fill(c,268+i,19,1,4-i,0xff963a34);fill(c,276-i,19,1,4-i,0xff963a34);}
   }
   public void render(DrawContext c,int mx,int my,float delta){
-   c.fillGradient(0,0,width,height,0x55081625,0x99081226);
-   c.fill(x-2,y-2,x+298,y+212,0xff081422);c.fill(x-1,y-1,x+297,y+211,0xff78bdce);
-   c.fillGradient(x,y,x+296,y+210,0xff193a55,0xff102238);
-   c.fill(x+6,y+46,x+290,y+190,0xff0b192a);
-   Hearth.paw(c,x+14,y+11,0xffffce7e,-12,1);
-   c.drawTextWithShadow(textRenderer,"НАШ ДНЕВНИК",x+26,y+8,0xffdc92);
-   c.drawTextWithShadow(textRenderer,d[8],x+284-textRenderer.getWidth(d[8]),y+8,0xbde8fa);
-   int light=0xe7f6ff,green=0x8eebe4;
-   if(tab==0){
-    if(d.length>=42){
-     line(c,54,d[0],green);
-     c.drawTextWithShadow(textRenderer,d[1],x+284-textRenderer.getWidth(d[1]),y+54,light);
-     meter(c,12,67,272,Integer.parseInt(d[36]),100,0xffffbc50);
-     stat(c,12,"Здоровье",37,Integer.parseInt(d[38]),0xffed7961);
-     stat(c,105,"Сытость",39,10,0xffffbe60);
-     stat(c,198,"Силы",40,10,0xff93d4ac);
-    }else{line(c,52,d[0],light);line(c,66,d[1],green);line(c,80,d[4],light);}
-    line(c,101,d[3],light);line(c,115,d[2],light);line(c,131,d[5],green);
+   c.fillGradient(0,0,width,height,0x550d1018,0x9a0f0b0c);paper(c);
+   switch(tab){
+    case 0->{
+     c.drawTexture(net.minecraft.util.Identifier.of("boryajourney","face.png"),x+L,y+31,0,0,24,24,24,24);
+     text(c,L+29,32,95,d[0],TEAL);text(c,L+29,46,95,d[1],INK);
+     bar(c,61,"Здоровье",num(37),num(38),0xb74732);
+     bar(c,83,"Сытость",num(39),10,0xc57826);
+     bar(c,105,"Силы",num(40),10,0x367466);
+     para(c,L,130,3,d[23],FAINT);
+     line(c,R,32,"День "+d[42]+" · "+d[8].substring(d[8].indexOf("Вместе")),RUST);line(c,R,46,d[3].equals("—")?"Отдыхает":d[3],TEAL);
+     line(c,R,60,d[2],INK);line(c,R,72,d[5],FAINT);
+    }
+    case 1->{para(c,L,32,3,d[5],TEAL);para(c,L,88,3,d[22],INK);para(c,L,130,2,"За четыре разные цели получишь подарок.",FAINT);}
+    case 2->{line(c,L,32,"Очки · "+d[7],TEAL);line(c,R,32,"Навык стоит 1 очко",FAINT);line(c,L,151,"Слаженность · 2 очка",RUST);}
+    case 3->{}
+    case 4->{
+     for(int i=0;i<6;i++)for(int col=0;col<2;col++){
+      String entry=d[(col==0?13:51)+i];int side=col==0?L:R;int dy=32+18*i;
+      if(entry.isBlank()){if(i==0)line(c,side,dy,"Здесь будут воспоминания",FAINT);continue;}
+      line(c,side,dy,entry,i==0?TEAL:INK);
+      if(mx>=x+side&&mx<x+side+W&&my>=y+dy&&my<y+dy+14)c.drawTooltip(textRenderer,Text.literal(entry),mx,my);
+     }
+    }
+    case 5->{para(c,L,32,3,d[3],TEAL);para(c,R,32,3,d[25],INK);}
+    case 6->{
+     para(c,L,32,3,d[29].isBlank()?"Поручений ещё не было":d[29],INK);para(c,L,74,2,d[27]+" "+d[3],TEAL);
+     para(c,L,102,3,d[28],FAINT);para(c,R,32,3,d[30],d[30].startsWith("Нужна")?RUST:TEAL);
+     para(c,R,74,3,d[31],INK);para(c,R,116,2,"Лагерь · "+(d[12].isEmpty()?"не отмечен":d[12]),FAINT);
+    }
+    case 7->{para(c,L,32,3,d[34],TEAL);para(c,R,32,3,d[31],INK);}
+    case 8->{
+     line(c,R,32,Trails.clothes[num(44)],TEAL);
+     line(c,R,46,d[46],RUST);
+     para(c,R,60,5,"Первые две главы открывают шарф и бант. За поход получишь ранец. Звезда ждёт в финале.",INK);
+     para(c,R,132,2,d[47].isBlank()?"Выбери вещь слева.":d[47],RUST);
+    }
+    case 9->{
+     line(c,L,32,Trails.titles[chapter],TEAL);para(c,L,46,7,Trails.story[chapter],INK);
+     para(c,R,32,6,Trails.goals[chapter],INK);
+     if(chapter<num(43)&&chapter<6)line(c,R,119,"Пройдено · "+d[73+chapter],TEAL);
+     else if(chapter!=5)para(c,R,116,2,d[47],RUST);
+    }
+    case 10->{
+     line(c,L,32,"У дома · вблизи Бори",TEAL);
+     if(num(48)>0){line(c,L,60,Trails.projects[num(48)-1],TEAL);para(c,L,74,3,d[49],RUST);}
+     for(int j=0;j<3;j++){line(c,R,32+j*42,Trails.projects[j],TEAL);para(c,R,46+j*42,2,Trails.costs[j],INK);}
+     line(c,L,135,d[47],RUST);
+    }
+    case 11->{
+     line(c,L,32,"Лист "+(slot+1)+" из 8",TEAL);line(c,L,46,d[58+2*slot],FAINT);
+     para(c,L,60,6,d[57+2*slot].isBlank()?"Пока нет записи.":d[57+2*slot],INK);
+     line(c,R,32,"До 64 знаков · Enter",TEAL);
+     fill(c,R,45,W,16,0xffe6d3aa);para(c,R,74,4,edit.getText(),INK);
+     line(c,R,131,"Пустая строка удалит запись",RUST);
+    }
    }
-   if(tab==1)line(c,54,d[5],green);
-   if(tab==2)line(c,54,"Свободно очков · "+d[7]+"    /    1 за навык",green);
-   if(tab==4){line(c,54,"Лагерь · "+d[12],green);for(int a=0;a<6;a++)line(c,71+15*a,d[13+a],light);}
-   if(tab==5){line(c,52,d[3],green);line(c,68,d[25],light);}
-   if(tab==6){
-    line(c,52,d[30],d[30].startsWith("Нужна")?0xff8575:green);
-    line(c,67,d[29].isBlank()?"Поручений ещё не было":d[29],light);
-    line(c,82,d[27].isEmpty()?d[3]:d[27]+" · "+d[3],light);
-    int dy=98;
-    for(var l:textRenderer.wrapLines(Text.literal(d[28]),270)){c.drawTextWithShadow(textRenderer,l,x+11,y+dy,green);dy+=11;if(dy>130)break;}
-    line(c,141,d[31],0xffe6a1);
-   }
-   if(tab==7){
-    line(c,51,d[34],green);line(c,95,d[31],0xffe6a1);
-    line(c,140,"Вместе · держись ближе 24 блоков",light);
-    line(c,152,"После первой ночи откроется следование",light);
-   }
-   line(c,195,new String[]{d[23],d[22]+" · 4 цели = подарок","Наведи курсор, чтобы узнать эффект","Для просьб подойди к Боре","Последние шесть событий","Условия и материалы · наведи на кнопку","Руда в зачёт · сверх нормы не учитывается","Дом · проверка свободного участка 9×9"}[tab],0x9cbed4);
    super.render(c,mx,my,delta);
   }
   public void renderBackground(DrawContext c,int x,int y,float delta){}

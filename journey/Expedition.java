@@ -28,6 +28,7 @@ final class Expedition {
   int id=l.i("route");
   l.n.putInt("route",0);l.n.remove("escort");l.n.remove("returning");
   if(cancel){l.say("Давай отложим поход.");return;}
+  if(l.i("legend")==7&&l.i("outfit")==4&&l.ready("roadBonus",24000))l.p.addExperience(12);
   l.add("trips",1);l.note(names[id]+" · "+l.clock(l.now-l.n.getLong("tripStart")));
   l.speak("Мы сделали это! Вот это приключение!");
   if(l.ready("rewardRoute"+id,24000)){

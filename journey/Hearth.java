@@ -107,6 +107,17 @@ public final class Hearth {
  public void render(TitleScreen screen,DrawContext c,int mx,int my,float delta,SplashTextRenderer splash){
   int imgW=Math.max(width,(height*16+8)/9),imgH=(imgW*9+15)/16;
   c.drawTexture(VIEW,(int)((width-imgW)*.54),(height-imgH)/2,0,0,imgW,imgH,imgW,imgH);
+  // Slow twilight cycle and sparks in the meadow.
+  long clock=Util.getMeasuringTimeMs();
+  float night=.5f-.5f*(float)Math.cos((clock%120000)*Math.PI/60000);
+  c.fillGradient(0,0,width,height,((int)(night*165)<<24)|0x10193f,((int)(night*112)<<24)|0x19142f);
+  for(int j=0;j<24;j++){
+   int px=(int)(width*(.43+.56*((j*79)%101)/101.)+Math.sin(j*5+clock/1800.)*5);
+   int py=(int)(height*(.45+.45*((j*17)%47)/47.)+Math.cos(j*7+clock/1130.)*4);
+   int alpha=(int)((.5+.5*Math.sin(j+clock/640.))*(60+175*night));
+   c.fill(px-1,py-1,px+2,py+2,(alpha/5<<24)|0xffcd48);
+   c.fill(px,py,px+1,py+1,(alpha<<24)|0xffefa4);
+  }
   int end=left+wide+50;
   for(int x=0;x<end;x+=3){
    float t=(float)x/end;
@@ -139,7 +150,7 @@ public final class Hearth {
   for(var e:screen.children())if(e instanceof ClickableWidget w){
    String k=controls.get(w);if(k!=null)drawControl(w,k,c,mx,my);else w.render(c,mx,my,delta);
   }
-  c.drawTextWithShadow(font,width<465?"Боря 2.0":"1.21.1  /  Fabric  ·  Боря 2.0",7,height-14,0xf5dfbc);
+  c.drawTextWithShadow(font,width<465?"Боря 2.1":"1.21.1  /  Fabric  ·  Боря 2.1",7,height-14,0xf5dfbc);
  }
  int lastX=-1,lastY=-1;
 }
