@@ -4,7 +4,7 @@
 
 1. В рабочем пространстве Fabric Loom с Yarn подключите borya.jar как локальную зависимость modImplementation. В качестве каталога Java используйте journey. Пакеты указаны внутри файлов. Нужны оба набора классов, client и main.
 2. Соберите классы дополнения и преобразуйте имена из named в intermediary через remapJar или Tiny Remapper. Сохраните результат как journey-i.jar. Имена в клиентских миксинах уже записаны в intermediary.
-3. Поместите borya.jar и journey-i.jar рядом с pack.py. Запустите python3 pack.py. Упаковщик берёт из journey-i.jar только классы и добавляет ресурсы из assets.
-4. Готовый файл Borya-Journey-2.0.0.jar устанавливается вместе с Fabric API. Не добавляйте отдельный borya.jar в mods.
+3. Поместите borya.jar и journey-i.jar рядом с pack.py и LocalOnly.java. Поместите asm-9.8.jar и asm-tree-9.8.jar в каталог loader. Перед сборкой очистите старые выходные классы. Запустите python3 pack.py. Упаковщик берёт из journey-i.jar только классы и добавляет ресурсы из assets.
+4. Готовый файл BoryaCraft-2.2.0.jar устанавливается вместе с Fabric API. Не добавляйте отдельный borya.jar в mods.
 
 house.csv содержит последовательность блоков для интерактивной модели. Координаты отсчитываются от входа при направлении на юг.

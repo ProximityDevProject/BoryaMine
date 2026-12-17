@@ -83,9 +83,14 @@ public class Journey implements ModInitializer {
     if(!player.isAlive()||player.isSpectator())continue;
     var book=s.getOverworld().getPersistentStateManager().getOrCreate(Book.TYPE,"borya_journey");
     boolean building=book.root.getCompound(player.getUuidAsString()).getBoolean("building");
-    if(s.getTicks()%20==0||building||s.getTicks()%10==0&&book.root.getCompound(player.getUuidAsString()).getInt("annex")>0){
+    var playerBook=book.root.getCompound(player.getUuidAsString());
+    boolean estate=playerBook.getBoolean("estateRun")&&!playerBook.getBoolean("estatePause");
+    if(s.getTicks()%20==0||building||estate||s.getTicks()%10==0&&book.root.getCompound(player.getUuidAsString()).getInt("annex")>0){
      var life=new Life(player);
+     if(s.getTicks()%20==0)Companion.tick(life);
+     if(Companion.busy(life)&&life.b!=null&&life.near)Companion.claim(life);
      if(building)Lodge.step(life);
+     if(estate)life.n.putString("estateWait",new Estate(life).step());
      if(life.i("annex")>0)new Trails(life).build();
      if(s.getTicks()%20==0&&ServerPlayNetworking.canSend(player,Page.ID))life.hud();
     }
@@ -123,7 +128,7 @@ public class Journey implements ModInitializer {
    if(n.contains(k)&&now-n.getLong(k)<delay)return false;
    n.putLong(k,now);return true;
   }
-  void say(String s){Voice.play(this,s);p.sendMessage(Text.literal("§6Боря §8› §f"+s),false);}
+  void say(String s){Voice.play(this,s);p.sendMessage(Text.literal("§6Боря §8› §f"+s),true);}
   void note(String s){
    for(int a=5;a>0;a--)n.putString("m"+a,n.getString("m"+(a-1)));
    n.putString("m0","День "+day+" · "+s);
@@ -218,6 +223,7 @@ public class Journey implements ModInitializer {
    if(near&&!active("hurt")&&!b.злится()){feel(favorite?"В восторге":"Радуется",1200);if(favorite){love(1);speak("Это моё любимое дело! Ещё бы разок.");}}
   }
   String status(){
+   if(yes("estateRun"))return Estate.status(this);
    if(i("annex")>0)return "Дом · "+Trails.projects[i("annex")-1]+" "+i("part")+"/4";
    if(yes("building"))return Lodge.progress(this);
    if(b==null)return "Боря далеко";
@@ -330,12 +336,12 @@ public class Journey implements ModInitializer {
   String pos(){return b==null?"Вне радиуса 128 блоков":b.getBlockPos().toShortString()+" · "+(int)b.distanceTo(p)+" м";}
   void hud(){
    int j=job();
-   String task=active("distress")?"SOS · "+n.getString("beacon"):yes("building")?Lodge.progress(this):i("route")>0?Expedition.status(this):j>=0?tasks[j]+" · "+i("progress")+"/"+goals[j]:status();
+   String task=active("distress")?"SOS · "+n.getString("beacon"):yes("building")?Lodge.progress(this):yes("estateRun")?Estate.status(this):i("route")>0?Expedition.status(this):j>=0?tasks[j]+" · "+i("progress")+"/"+goals[j]:status();
    if(b==null&&!yes("building")&&!active("distress"))return;
    var msg=String.join("\n","hud",mood(),b==null?"—":(int)b.distanceTo(p)+" м",task,
     b==null?"-1":""+(int)b.getHealth(),b==null?"20":""+(int)b.getMaxHealth(),
     b==null?"-1":""+(int)b.meters().value("сытость"),b==null?"-1":""+(int)b.meters().value("энергия"),
-    ""+i("bond"),""+(yes("building")?i("built"):j>=0?i("progress"):0),""+(yes("building")?i("total"):j>=0?goals[j]:0),""+(b==null?-1:b.getId()),""+i("outfit"));
+    ""+i("bond"),""+(yes("building")?i("built"):yes("estateRun")?i("estateStep"):j>=0?i("progress"):0),""+(yes("building")?i("total"):yes("estateRun")?i("estateSize"):j>=0?goals[j]:0),""+(b==null?-1:b.getId()),""+Wardrobe.visible(this));
    ServerPlayNetworking.send(p,new Page(msg));
   }
   void page(boolean refresh){
@@ -363,7 +369,14 @@ public class Journey implements ModInitializer {
    lines.add(b==null?"-1":""+(int)b.getHealth());lines.add(b==null?"20":""+(int)b.getMaxHealth());
    lines.add(b==null?"-1":""+(int)b.meters().value("сытость"));lines.add(b==null?"-1":""+(int)b.meters().value("энергия"));
    lines.add(yes("building")?(yes("paused")?"paused":"building"):"idle");
-   new Trails(this).append(lines);
+   new Trails(this).append(lines);Estate.append(this,lines);
+   lines.add(""+i("blueprint"));
+   lines.add(Supplies.forBook(this,false).lines());
+   lines.add(i("estate")>=6?"":Supplies.forBook(this,true).lines());
+   lines.add(n.contains("waypoint")?BlockPos.fromLong(n.getLong("waypoint")).toShortString():"Метки нет");
+   lines.add(""+Companion.bag(this).getHeldStacks().stream().filter(stack->!stack.isEmpty()).count());
+   lines.add(b!=null&&!Companion.free(p,b)?"С другим игроком":"");
+   for(int a=4;a<6;a++)lines.add(n.contains("estateAt"+a)?BlockPos.fromLong(n.getLong("estateAt"+a)).toShortString():"");
    lines.add(refresh?"tick":"open");
    if(ServerPlayNetworking.canSend(p,Page.ID))ServerPlayNetworking.send(p,new Page(String.join("\n",lines)));
    else say(pos()+" · "+lines.get(5));
@@ -372,6 +385,18 @@ public class Journey implements ModInitializer {
    if(a.equals("refresh")){page(true);return 1;}
    if(a.equals("menu")){page(false);return 1;}
    if(!p.isAlive()||p.isSpectator())return 0;
+   if(a.equals("design")&&!yes("building")){
+    n.putInt("blueprint",(i("blueprint")+1)%3);n.remove("permit");page(false);return 1;
+   }
+   if(a.equals("bag")){String tip=Companion.command(this,a);if(!tip.isBlank())say(tip);return 1;}
+   if(!a.matches("s[0-9]|j[0-9]+|next|mute|voice|master|off|track|base|invite|where|canceltrip")){
+    if(b==null||!Companion.claim(this)){say("Боря далеко или занят с другим игроком");return 0;}
+   }
+   if(a.matches("bedmark|walkmark|markplace|mark|unmark|feedbag|releasecat")){
+    if(Companion.busy(this)&&!a.equals("unmark")){say("Сначала закончи стройку");return 0;}
+    String tip=Companion.command(this,a);if(!tip.isEmpty())say(tip);return 1;
+   }
+   if(yes("estateRun")&&Set.of("house","plot","wood","logs","mine","shortmine","home","food","follow","route1","route2","route3","extend0","extend1","extend2").contains(a)){say("Сначала заверши стройку усадьбы.");return 0;}
    if(new Trails(this).handle(a))return 1;
    if(Set.of("mute","off","track").contains(a)){n.putBoolean(a,!yes(a));page(false);return 1;}
    if(yes("building")){
@@ -379,7 +404,7 @@ public class Journey implements ModInitializer {
     if(a.equals("abortbuild")&&yes("paused")){Lodge.stop(this);say("Остановился. Поставленные блоки оставлю на месте.");page(false);return 1;}
     if(Set.of("wood","logs","mine","shortmine","home","food","follow","route1","route2","route3").contains(a)){say("Сначала надо закончить стройку.");return 0;}
    }
-   if(a.equals("supplies")){new Lodge(this,p.getBlockPos(),p.getHorizontalFacing()).supplies();return 1;}
+
    if(a.equals("voice")){
     if(yes("silent"))n.remove("silent");
     else if(yes("soft")){n.remove("soft");n.putBoolean("silent",true);}
@@ -435,7 +460,7 @@ public class Journey implements ModInitializer {
    return 1;
   }
   void camp(String action){
-   if(!w.getServer().isSingleplayer()||!p.getAbilities().allowModifyWorld||p.isCreative()||b.distanceTo(p)>7){say("Встань рядом со мной в одиночном выживании.");return;}
+   if(!Companion.allowed(this)||!p.getAbilities().allowModifyWorld||p.isCreative()||b.distanceTo(p)>7){say("Подойди ко мне в режиме выживания.");return;}
    if(!(p.raycast(4.5,1,false) instanceof net.minecraft.util.hit.BlockHitResult hit)||hit.getType()!=net.minecraft.util.hit.HitResult.Type.BLOCK){say("Посмотри на блок в пределах четырёх шагов.");return;}
    var q=hit.getBlockPos();
    if(!w.canPlayerModifyAt(p,q)||p.currentScreenHandler!=p.playerScreenHandler)return;
@@ -491,7 +516,7 @@ public class Journey implements ModInitializer {
    }say("Нужны навык пастуха, пара взрослых животных и две порции корма.");
   }
   void farm(){
-   if(!w.getServer().isSingleplayer()||!w.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING))return;
+   if(!Companion.allowed(this)||!w.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING))return;
    for(var q:BlockPos.iterateOutwards(b.getBlockPos(),3,1,3)){
     var state=w.getBlockState(q);
     if(!(state.getBlock() instanceof CropBlock c)||!c.isMature(state)||!w.canPlayerModifyAt(p,q))continue;
@@ -555,6 +580,7 @@ public class Journey implements ModInitializer {
    }
   }
   void tick(){
+   if(b!=null&&!Companion.free(p,b)){progress();return;}
    new Trails(this).tick();
    if(!yes("hello")){n.putBoolean("hello",true);n.putInt("points",2);say("Нажми J — у нас есть планы и два очка навыков!");}
    signal();watch();progress();Expedition.tick(this);Lodge.smoke(this);

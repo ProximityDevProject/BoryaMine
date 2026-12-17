@@ -65,6 +65,23 @@ final class Lodge {
   put(0,1,0,door);put(0,2,0,door.with(DoorBlock.HALF,DoubleBlockHalf.UPPER));
   var bed=WHITE_BED.getDefaultState().with(BedBlock.FACING,in);
   put(-2,1,4,bed.with(BedBlock.PART,BedPart.FOOT));put(-2,1,5,bed.with(BedBlock.PART,BedPart.HEAD));
+  int model=l.i("blueprint");
+  if(model>0){
+   var stairs=model==1?DARK_OAK_STAIRS:CHERRY_STAIRS;
+   var cap=model==1?DARK_OAK_SLAB:CHERRY_SLAB;
+   plan.replaceAll((q,s)->s.isOf(SPRUCE_STAIRS)?stairs.getStateWithProperties(s):s.isOf(SPRUCE_SLAB)?cap.getStateWithProperties(s):s);
+   for(int a:new int[]{-1,1}){
+    if(model==1){
+     for(int y=1;y<=3;y++)put(a*2,y,-1,OAK_LOG);
+     put(a*2,4,-1,STONE_BRICKS);
+     put(a*2,5,-1,GLASS);
+    }else{
+     put(a*2,1,-1,CHERRY_TRAPDOOR);
+     put(a,2,0,GLASS);
+     put(a,3,0,GLASS);
+    }
+   }
+  }
   var order=new ArrayList<>(plan.keySet());
   order.sort(Comparator.comparingInt(q->{
    var s=plan.get(q);
@@ -91,7 +108,7 @@ final class Lodge {
     var q=at(x,y,z);
     if(!plan.containsKey(q)&&(Math.abs(x)>3||z<0||z>6)&&!(x==0&&z==-1&&y<3))continue;
     if(!w.getWorldBorder().contains(q)||!w.isAir(q)||w.isOutOfHeightLimit(q)||!w.canPlayerModifyAt(l.p,q))return "Освободи место · "+q.toShortString();
-    if(plan.containsKey(q)&&!w.getOtherEntities(null,new Box(q),e->!e.isSpectator()).isEmpty())return "Кто-то на месте стройки · "+q.toShortString();
+    if(plan.containsKey(q)&&!w.getOtherEntities(null,new Box(q),e->!e.isSpectator()&&!(e instanceof net.minecraft.entity.ItemEntity)).isEmpty())return "Кто-то на месте стройки · "+q.toShortString();
    }
   }
   return "";
@@ -100,20 +117,12 @@ final class Lodge {
   for(var q:plan.keySet())if(q.getY()==front.getY()||q.getY()>=front.getY()+3||plan.get(q).isOf(OAK_LOG))
    l.w.spawnParticles(ParticleTypes.END_ROD,q.getX()+.5,q.getY()+.5,q.getZ()+.5,1,0,0,0,0);
  }
- int owned(Item it){
-  return l.p.getInventory().main.stream().filter(s->s.isOf(it)&&s.getComponentChanges().isEmpty()).mapToInt(ItemStack::getCount).sum();
- }
+ Map<Item,Integer> remaining(){return Supplies.remaining(plan.values(),l.yes("building")?l.i("built"):0);}
  void construct(){
   if(!l.active("permit")||!front.isWithinDistance(l.p.getPos(),10)){l.say("Сначала разметь участок рядом с собой.");return;}
   String issue=obstruction();if(!issue.isEmpty()){l.say(issue);return;}
-  if(!l.p.isCreative()){
-   boolean missing=false;
-   for(var e:cost.entrySet()){
-    int need=e.getValue()-owned(e.getKey());
-    if(need>0){l.p.sendMessage(net.minecraft.text.Text.literal("§6− "+need+" × ").append(e.getKey().getName()),false);missing=true;}
-   }
-   if(missing){l.say("Собери недостающие материалы в основной инвентарь.");return;}
-  }
+  String missing=new Supplies(l,cost,0,false).pay();
+  if(!missing.isEmpty()){l.say(missing+" · Открой смету");return;}
   l.n.putBoolean("building",true);l.n.putInt("built",0);l.n.putInt("total",plan.size());
   l.n.remove("permit");l.n.remove("waitBuild");l.n.putUuid("builder",l.b.getUuid());
   l.speak("Начну с фундамента. Побудь рядом и держи материалы при себе.");
@@ -129,12 +138,12 @@ final class Lodge {
  static void step(Journey.Life l){
   if(!l.yes("building")||l.yes("paused"))return;
   String reason;
-  if(!l.w.getServer().isSingleplayer()||l.w.getRegistryKey()!=World.OVERWORLD||!l.p.getAbilities().allowModifyWorld||!BlockPos.fromLong(l.n.getLong("site")).isWithinDistance(l.p.getPos(),24))reason="Вернись на стройку";
+  if(!Companion.allowed(l)||l.w.getRegistryKey()!=World.OVERWORLD||!l.p.getAbilities().allowModifyWorld||!BlockPos.fromLong(l.n.getLong("site")).isWithinDistance(l.p.getPos(),24))reason="Вернись на стройку";
   else if(!l.near||!l.b.getUuid().equals(l.n.getUuid("builder"))||l.active("hurt")||l.b.злится()||l.b.дрова()!=null||l.b.свояШахта().вПоходе()||l.b.getHealth()<6||l.b.кровать().несёт())reason="Ждём Борю";
   else reason=saved(l).place();
   if(!reason.equals(l.n.getString("waitBuild"))){
    l.n.putString("waitBuild",reason);
-   if(!reason.isEmpty())l.p.sendMessage(net.minecraft.text.Text.literal("§6Стройка · "+reason),false);
+   if(!reason.isEmpty())l.p.sendMessage(net.minecraft.text.Text.literal("§6Стройка · "+reason),true);
   }
  }
  String place(){
@@ -158,11 +167,9 @@ final class Lodge {
    if((pos.getY()==front.getY()||size==2&&(j==i||state.isOf(WHITE_BED)))&&!w.getBlockState(pos.down()).isSideSolidFullSquare(w,pos.down(),Direction.UP))return "Опора · "+pos.down().toShortString();
   }
   if(!state.canPlaceAt(w,q))return "Проверь опору · "+q.toShortString();
-  ItemStack pay=null;
-  if(!l.p.isCreative()){
-   for(var s:l.p.getInventory().main)if(s.isOf(it)&&s.getComponentChanges().isEmpty()&&!s.isEmpty()){pay=s;break;}
-   if(pay==null)return "Нужен материал · "+it.getName().getString();
-  }
+  var stock=new Supplies(l,Map.of(),0,true);
+  if(!l.p.isCreative()&&stock.count(it)==0)return "Нужен материал · "+Labels.name(it);
+  Companion.face(l,q);
   for(int j=i;j<i+size;j++){
    var pos=keys.get(j);
    if(!w.setBlockState(pos,plan.get(pos),Block.NOTIFY_LISTENERS|Block.FORCE_STATE)){
@@ -170,9 +177,9 @@ final class Lodge {
     return "Не поставить · "+pos.toShortString();
    }
   }
-  if(pay!=null){pay.decrement(1);l.p.getInventory().markDirty();}
+  stock.spend(it,1);
   l.n.putInt("built",i+size);
-  b.eyes().глядетьГоловой(q.toCenterPos(),9);b.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+  b.swingHand(net.minecraft.util.Hand.MAIN_HAND);
   w.playSound(null,q,state.getSoundGroup().getPlaceSound(),net.minecraft.sound.SoundCategory.BLOCKS,.55f,1);
   w.spawnParticles(new net.minecraft.particle.BlockStateParticleEffect(ParticleTypes.BLOCK,state),q.getX()+.5,q.getY()+.8,q.getZ()+.5,5,.25,.18,.25,.04);
   if(i+size<keys.size())return "";
@@ -183,6 +190,7 @@ final class Lodge {
   l.b.дом().поставить(new HomeMemory.Дом(x+.5,z+.5,y,y+3,
     new float[]{x-3,x+4,x+4,x-3},new float[]{z-3,z-3,z+4,z+4},HomeGuess.Ступень.ДОМ,1,true,l.now,l.p.getUuid()));
   for(int id=0;id<3;id++)l.n.remove("upgrade"+id);
+  l.n.remove("estate");l.n.remove("epreview");for(int j=0;j<6;j++)l.n.remove("estateAt"+j);
   l.n.putLong("oven",at(2,1,1).asLong());l.n.putLong("cabin",head.asLong());l.n.remove("permit");l.note("Дом Бори · "+head.toShortString());
   l.feel("В восторге",1800);l.speak("Какой уютный дом! Спасибо тебе!");
   w.spawnParticles(ParticleTypes.HAPPY_VILLAGER,center.getX()+.5,y+5,center.getZ()+.5,36,1.8,.7,1.8,.04);return "";
@@ -196,27 +204,10 @@ final class Lodge {
   for(int h=1;h<=5;h++)if(!l.w.getBlockState(q.up(h)).isOf(COBBLESTONE))return;
   l.w.spawnParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE,q.getX()+.5,q.getY()+7.1,q.getZ()+.5,4,.09,.04,.09,.015);
  }
- void supplies(){
-  if(l.yes("building")){
-   int i=0;
-   for(var s:plan.values()){
-    if(i++>=l.i("built"))break;
-    if(s.isOf(WHITE_BED)&&s.get(BedBlock.PART)==BedPart.HEAD||s.isOf(OAK_DOOR)&&s.get(DoorBlock.HALF)==DoubleBlockHalf.UPPER)continue;
-    cost.merge(s.getBlock().asItem(),-1,Integer::sum);
-   }
-   cost.values().removeIf(count->count<=0);
-  }
-  l.say(l.yes("building")?"Запасы · есть / осталось поставить":"Материалы · есть / нужно");
-  for(var e:cost.entrySet()){
-   int have=owned(e.getKey());
-   l.p.sendMessage(net.minecraft.text.Text.literal((have>=e.getValue()?"§a":"§6")+have+" / "+e.getValue()+"  ").append(e.getKey().getName()),false);
-  }
-  l.p.sendMessage(net.minecraft.text.Text.literal("§7Весь список доступен в истории чата."),false);
- }
  static void request(Journey.Life l,boolean build){
   if(l.i("annex")!=0){l.say("Сначала заверши улучшение дома.");return;}
   if(l.yes("building")){l.say(progress(l));return;}
-  if(!l.w.getServer().isSingleplayer()||l.w.getRegistryKey()!=World.OVERWORLD||!l.p.getAbilities().allowModifyWorld||l.b.distanceTo(l.p)>10){l.say("Нужен обычный мир, одиночная игра и Боря рядом.");return;}
+  if(!Companion.allowed(l)||l.w.getRegistryKey()!=World.OVERWORLD||!l.p.getAbilities().allowModifyWorld||l.b.distanceTo(l.p)>10){l.say("Нужны обычный мир, разрешение на стройку и Боря рядом.");return;}
   if(l.b.кровать().несёт()||l.b.свояШахта().вПоходе()||l.b.дрова()!=null){l.say("Дай мне закончить дело.");return;}
   if(l.n.contains("cabin")){
    var head=BlockPos.fromLong(l.n.getLong("cabin"));

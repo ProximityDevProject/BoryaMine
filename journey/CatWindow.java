@@ -14,7 +14,7 @@ public final class CatWindow {
  "Кошки могут мурлыкать и на вдохе, и на выдохе","Зрачки домашней кошки сужаются до вертикальных щелей",
  "Медленное моргание помогает кошкам общаться с людьми","Кошки оставляют запаховые метки, когда трутся щекой");
  static final String fact=facts.get(ThreadLocalRandom.current().nextInt(facts.size()));
- public static String title(){return "МяуCraft • Боря Edition — "+fact;}
+ public static String title(){return "BoryaCraft • Боря • 2.2.0 — "+fact;}
  static void icon(MinecraftClient client){
   if(System.getProperty("os.name","").startsWith("Mac"))return;
   try(var stack=MemoryStack.stackPush();var stream=CatWindow.class.getResourceAsStream("/assets/boryajourney/face.png")){

@@ -1,0 +1,63 @@
+package borya;
+import net.minecraft.item.Item;
+import net.minecraft.registry.Registries;
+final class Labels {
+ static String name(Item it){
+  var id=Registries.ITEM.getId(it);
+  if(!id.getNamespace().equals("minecraft"))return it.getName().getString();
+  return switch(id.getPath()){
+   case "anvil"->"Наковальня";
+   case "barrel"->"Бочка";
+   case "blast_furnace"->"Плавильная печь";
+   case "bookshelf"->"Книжная полка";
+   case "bricks"->"Кирпичи";
+   case "cauldron"->"Котёл";
+   case "cherry_slab"->"Вишнёвая плита";
+   case "cherry_stairs"->"Вишнёвые ступеньки";
+   case "cherry_trapdoor"->"Вишнёвый люк";
+   case "cobblestone"->"Булыжник";
+   case "cobblestone_stairs"->"Булыжные ступеньки";
+   case "cobblestone_wall"->"Булыжная ограда";
+   case "composter"->"Компостница";
+   case "crafting_table"->"Верстак";
+   case "dark_oak_slab"->"Плита из тёмного дуба";
+   case "dark_oak_stairs"->"Ступеньки из тёмного дуба";
+   case "diamond_axe"->"Алмазный топор";
+   case "diamond_hoe"->"Алмазная мотыга";
+   case "diamond_pickaxe"->"Алмазная кирка";
+   case "dirt"->"Земля";
+   case "enchanting_table"->"Чародейский стол";
+   case "furnace"->"Печь";
+   case "glass"->"Стекло";
+   case "hay_block"->"Сноп сена";
+   case "iron_pickaxe"->"Железная кирка";
+   case "ladder"->"Лестница";
+   case "lantern"->"Фонарь";
+   case "netherite_axe"->"Незеритовый топор";
+   case "oak_door"->"Дубовая дверь";
+   case "oak_fence"->"Дубовый забор";
+   case "oak_fence_gate"->"Дубовые ворота";
+   case "oak_leaves"->"Дубовые листья";
+   case "oak_log"->"Дубовое бревно";
+   case "oak_planks"->"Дубовые доски";
+   case "red_bed"->"Красная кровать";
+   case "red_carpet"->"Красный ковёр";
+   case "smithing_table"->"Стол кузнеца";
+   case "smoker"->"Коптильня";
+   case "spruce_door"->"Еловая дверь";
+   case "spruce_log"->"Еловое бревно";
+   case "spruce_planks"->"Еловые доски";
+   case "spruce_slab"->"Еловая плита";
+   case "spruce_stairs"->"Еловые ступеньки";
+   case "stone_axe"->"Каменный топор";
+   case "stone_brick_slab"->"Плита из каменного кирпича";
+   case "stone_brick_stairs"->"Ступеньки из каменного кирпича";
+   case "stone_bricks"->"Каменные кирпичи";
+   case "wheat"->"Ростки пшеницы";
+   case "white_bed"->"Белая кровать";
+   case "wooden_axe"->"Деревянный топор";
+   case "wooden_pickaxe"->"Деревянная кирка";
+   default->it.getName().getString();
+  };
+ }
+}

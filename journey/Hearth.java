@@ -12,14 +12,14 @@ public final class Hearth {
  static final Identifier VIEW=Identifier.of("boryajourney","textures/gui/evening.png");
  static final Identifier BRAND=Identifier.of("boryajourney","summit");
  static void brand(DrawContext c,net.minecraft.client.font.TextRenderer font,int cx,int top,int wide){
-  var name=Text.literal("МяуCraft").styled(t->t.withFont(BRAND));
+  var name=Text.literal("BoryaCraft").styled(t->t.withFont(BRAND));
   var m=c.getMatrices();m.push();m.translate(cx,top,0);
   float unit=wide/155f;m.scale(unit,unit,1);
   m.push();float f=153f/font.getWidth(name);m.scale(f,f,1);
   int x=-font.getWidth(name)/2;
   for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)c.drawText(font,name,x+dx,dy+1,0x0b192c,false);
   c.drawText(font,name,x,1,0x6699bb,false);c.drawText(font,name,x,0,0xf5fbff,false);m.pop();
-  m.translate(0,39,0);m.scale(1.43f,1.43f,1);c.drawCenteredTextWithShadow(font,"Боря Edition",0,-4,0xffdb91);m.pop();
+  m.translate(0,39,0);m.scale(1.43f,1.43f,1);c.drawCenteredTextWithShadow(font,"Боря • 2.2.0",0,-4,0xffdb91);m.pop();
  }
  static final String[] PAW={"...##.##...","...##.##...",".#.##.##.#.","##.......##","##..###..##",".#.#####.#.","..#######..",".#########.",".#########.","..###.###.."};
  static final String[] GLOBE={"...#####...","..#..#..#..",".#..#.#..#.","#...#.#...#","#..#...#..#","###########","#..#...#..#","#...#.#...#",".#..#.#..#.","..#..#..#..","...#####..."};
@@ -150,7 +150,7 @@ public final class Hearth {
   for(var e:screen.children())if(e instanceof ClickableWidget w){
    String k=controls.get(w);if(k!=null)drawControl(w,k,c,mx,my);else w.render(c,mx,my,delta);
   }
-  c.drawTextWithShadow(font,width<465?"Боря 2.1":"1.21.1  /  Fabric  ·  Боря 2.1",7,height-14,0xf5dfbc);
+  c.drawTextWithShadow(font,width<465?"Боря 2.2":"1.21.1  /  Fabric  ·  Боря 2.2",7,height-14,0xf5dfbc);
  }
  int lastX=-1,lastY=-1;
 }

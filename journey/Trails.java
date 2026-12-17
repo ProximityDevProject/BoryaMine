@@ -66,7 +66,7 @@ final class Trails {
   }
  }
  void tick(){
-  if(!nearby()||l.w.getRegistryKey()!=World.OVERWORLD||l.yes("building")||l.b.свояШахта().вПоходе()||l.b.дрова()!=null)return;
+  if(Companion.busy(l)||!nearby()||l.w.getRegistryKey()!=World.OVERWORLD||l.yes("building")||l.b.свояШахта().вПоходе()||l.b.дрова()!=null)return;
   var p=l.p;var b=l.b;
   remember("first","Наша встреча","Вот тут мы впервые встретились. Я тогда боялся подойти.");
   if(l.yes("off"))return;
@@ -121,7 +121,7 @@ final class Trails {
   int next=ch==5&&action.equals("wanderer")?7:ch+1;
   l.n.putInt("legend",next);l.n.putLong("stamp"+ch,q.asLong());
   archive("Глава · "+titles[ch]);l.love(2);l.p.addExperience(ch==5?35:8);
-  if(ch==5){l.n.putInt("outfit",4);l.feel("Гордится тобой",1600);}
+  if(ch==5){Wardrobe.look(l);l.n.putInt("outfit",4);l.feel("Гордится тобой",1600);}
   l.w.spawnParticles(ParticleTypes.END_ROD,l.b.getX(),l.b.getY()+1,l.b.getZ(),20,.45,.6,.45,.025);
   return "Открыто · "+titles[next];
  }
@@ -136,7 +136,7 @@ final class Trails {
   if(!l.w.getOtherEntities(null,new Box(q),e->!e.isSpectator()).isEmpty())return "Отойди от "+q.toShortString();
   return "";
  }
- boolean safe(){return home()&&nearby()&&l.w.getServer().isSingleplayer()&&l.p.getAbilities().allowModifyWorld&&!l.yes("building")&&l.b.дрова()==null&&!l.b.свояШахта().вПоходе();}
+ boolean safe(){return home()&&nearby()&&Companion.allowed(l)&&l.p.getAbilities().allowModifyWorld&&!l.yes("building")&&l.b.дрова()==null&&!l.b.свояШахта().вПоходе();}
  String start(int id){
   if(!safe())return "Нужны дом, Боря и свободный участок рядом.";
   if(l.i("annex")!=0||l.yes("upgrade"+id))return "Улучшение уже начато или готово.";
@@ -157,19 +157,21 @@ final class Trails {
   var error=blocked(q);
   if(error.isEmpty()&&!l.w.getBlockState(q.down()).isSideSolidFullSquare(l.w,q.down(),Direction.UP))error="Проверь опору";
   if(!error.isEmpty()){l.n.putString("upgradeWait",error);return;}
-  var stack=l.p.getInventory().main.stream().filter(s->s.isOf(block.asItem())&&s.getComponentChanges().isEmpty()).findFirst();
-  if(!l.p.isCreative()&&stack.isEmpty()){l.n.putString("upgradeWait","Нужно · "+block.getName().getString());return;}
+  var stock=new Supplies(l,Map.of(),0,true);
+  if(!l.p.isCreative()&&stock.count(block.asItem())==0){l.n.putString("upgradeWait","Нужно · "+Labels.name(block.asItem()));return;}
   var state=block.getDefaultState();if(block==OAK_LEAVES)state=state.with(LeavesBlock.PERSISTENT,true);
   if(!l.w.setBlockState(q,state,Block.NOTIFY_ALL))return;
-  if(!l.p.isCreative()){stack.get().decrement(1);l.p.getInventory().markDirty();}
-  l.b.swingHand(Hand.MAIN_HAND);l.b.eyes().глядетьГоловой(q.toCenterPos(),15);
+  stock.spend(block.asItem(),1);
+  l.b.swingHand(Hand.MAIN_HAND);Companion.face(l,q);
   l.w.playSound(null,q,state.getSoundGroup().getPlaceSound(),SoundCategory.BLOCKS,.6f,1);
   l.n.remove("upgradeWait");l.add("part",1);
   if(k==3){l.n.putBoolean("upgrade"+id,true);l.n.remove("annex");l.n.putString("hint21","Готово · "+projects[id]);archive("Дом · "+projects[id]);l.love(1);}
  }
  boolean handle(String a){
   String message;
-  if(a.equals("investigate")||a.equals("keeper")||a.equals("wanderer"))message=investigate(a);
+  if(a.matches("dress[0-3][0-7]|undress"))message=Wardrobe.choose(l,a);
+  else if(a.matches("eplot|estart|epause|eabort|elist"))message=Estate.handle(l,a);
+  else if(a.equals("investigate")||a.equals("keeper")||a.equals("wanderer"))message=investigate(a);
   else if(a.matches("wear[0-4]")){
    int id=a.charAt(4)-48;
    if(!unlocked(id))message=locks[id];
@@ -185,8 +187,8 @@ final class Trails {
   l.n.putString("hint21",message);l.n.putLong("hintUntil",l.now+140);l.page(false);return true;
  }
  void append(List<String> rows){
-  rows.add(""+l.day);rows.add(""+chapter());rows.add(""+l.i("outfit"));
-  String flags="";for(int j=0;j<5;j++)flags+=unlocked(j)?"1":"0";rows.add(flags);
+  rows.add(""+l.day);rows.add(""+chapter());rows.add(""+Wardrobe.look(l));
+  String flags;rows.add(Wardrobe.flags(l));
   rows.add(l.n.getString("lastHabit"));rows.add(l.active("hintUntil")?l.n.getString("hint21"):"");
   rows.add(""+l.i("annex"));rows.add(l.n.getString("upgradeWait").isBlank()?l.i("part")+" / 4":l.n.getString("upgradeWait"));
   flags="";for(int j=0;j<3;j++)flags+=l.yes("upgrade"+j)?"1":"0";rows.add(flags);

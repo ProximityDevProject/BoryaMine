@@ -15,7 +15,7 @@ final class CompassHud {
   var toggle=KeyBindingHelper.registerKeyBinding(new KeyBinding("Боря · Вид панели",79,"McFriend"));
   ClientTickEvents.END_CLIENT_TICK.register(c->{
    if(c.player==null){d=null;Outfit.entity=-1;Outfit.style=0;}
-   while(toggle.wasPressed())mode=(mode+1)%3;
+   while(toggle.wasPressed()){mode=(mode+1)%3;ViewPrefs.save();}
   });
   HudRenderCallback.EVENT.register((c,dt)->draw(c));
  }
@@ -28,8 +28,9 @@ final class CompassHud {
  static void draw(DrawContext c){
   var mc=MinecraftClient.getInstance();
   if(d==null||d.length<11||mode==2||mc.currentScreen!=null||mc.options.hudHidden||mc.getDebugHud().shouldShowDebugHud()||mc.player==null||mc.player.isSpectator()||Util.getMeasuringTimeMs()-updated>3800)return;
-  var f=mc.textRenderer;var m=c.getMatrices();m.push();m.translate(6,6,0);
-  float k=mc.getWindow().getScaledWidth()<410?.82f:1f;m.scale(k,k,1);
+  var f=mc.textRenderer;var m=c.getMatrices();m.push();
+  float k=ViewPrefs.hud/100f;var win=mc.getWindow();
+  m.translate(ViewPrefs.corner%2==0?6:win.getScaledWidth()-151*k-6,ViewPrefs.corner<2?6:win.getScaledHeight()-51*k-30,0);m.scale(k,k,1);
   int h=mode==1?19:51;
   boolean alarm=d[3].startsWith("SOS")||val(4)>=0&&val(4)<=5;
   int color=alarm?0xffff8778:0xff8adcd8;

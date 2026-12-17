@@ -15,17 +15,17 @@ public class Journal implements ClientModInitializer {
  static int tab; static KeyBinding key;
  static void send(String a){var p=MinecraftClient.getInstance().player;if(p!=null)p.networkHandler.sendChatCommand("bfriend "+a);}
  public void onInitializeClient(){
-  CompassHud.init();Outfit.init();
+  ViewPrefs.load();CompassHud.init();Outfit.init();
   net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(CatWindow::icon);
   key=KeyBindingHelper.registerKeyBinding(new KeyBinding("Боря · Дневник",74,"McFriend"));
   ClientTickEvents.END_CLIENT_TICK.register(c->{while(key.wasPressed())if(c.player!=null&&c.currentScreen==null)send("menu");});
   ClientPlayNetworking.registerGlobalReceiver(Journey.Page.ID,(pkt,ctx)->ctx.client().execute(()->{
    if(pkt.data().startsWith("hud\n")){CompassHud.update(pkt.data());return;}
-   if(pkt.data().split("\n",-1).length<80)return;
+   if(pkt.data().split("\n",-1).length<96)return;
    if(pkt.data().endsWith("\ntick")){
     if(ctx.client().currentScreen instanceof Diary diary){
      String[] next=pkt.data().split("\n",-1);
-     if(tab!=11&&(!next[48].equals(diary.d[48])||!next[50].equals(diary.d[50])||!next[41].equals(diary.d[41])||!next[32].equals(diary.d[32])||!next[35].equals(diary.d[35])||!next[24].equals(diary.d[24])))ctx.client().setScreen(new Diary(next));
+     if(tab!=11&&(!next[79].equals(diary.d[79])||!next[80].equals(diary.d[80])||!next[45].equals(diary.d[45])||!next[48].equals(diary.d[48])||!next[50].equals(diary.d[50])||!next[41].equals(diary.d[41])||!next[32].equals(diary.d[32])||!next[35].equals(diary.d[35])||!next[24].equals(diary.d[24])))ctx.client().setScreen(new Diary(next));
      else diary.d=next;
     }
     return;
@@ -38,29 +38,29 @@ public class Journal implements ClientModInitializer {
     case "боря ты где","боря где ты"->"where";case "боря домой","боря пойдём домой"->"home";
     case "боря спасибо","боря молодец"->"praise";case "боря прости"->"sorry";
     case "боря за мной"->"follow";case "боря в шахту","боря сходи в шахту"->"mine";case "боря за деревом","боря добудь дерева"->"wood";
-    case "боря найди еду"->"food";case "боря возвращайся"->"recall";case "боря привет"->"talk";case "боря я голоден"->"share";default->"";};
+    case "боря найди еду"->"food";case "боря возвращайся"->"recall";case "боря привет"->"talk";case "боря иди сюда"->"walkmark";case "боря это твоя кровать"->"bedmark";case "боря запомни"->"mark";case "боря поставь"->"markplace";case "боря сумка"->"bag";case "боря я голоден"->"share";default->"";};
    if(a.isEmpty())return true;send(a);return false;
   });
  }
- static int slot;
+ static int slot,category;
  static class Diary extends Screen {
   static final int INK=0x43332a,TEAL=0x225d54,RUST=0x963c2b,FAINT=0x745839;
   static final String[] tabs={"Боря","Цели","Умения","Дела","Память","Поход","Отчёт","Дом","Стиль","Сюжет"};
-  static final String[] left={"Мой спутник","План на день","Мои навыки","В дорогу","Наши дни","Вылазки","Полевой отчёт","Дом Бори","Гардероб","Маяки тихой долины","Улучшения","Запись"};
-  static final String[] right={"Сегодня","Выбор цели","Вместе","Забота","Особые места","В лагере","Вести","Экспедиции","У зеркала","Следующая улика","Материалы","Мои строки"};
+  static final String[] left={"Мой спутник","План на день","Мои навыки","В дорогу","Наши дни","Вылазки","Полевой отчёт","Дом Бори","Гардероб","Маяки тихой долины","Улучшения","Запись","Усадьба","Дом · запас","Проект · запас","Мой Боря","Оформление"};
+  static final String[] right={"Сегодня","Выбор цели","Вместе","Забота","Особые места","В лагере","Вести","Экспедиции","У зеркала","Следующая улика","Материалы","Мои строки","Смета","Материалы","Материалы","Показать","На экране"};
   static final int[] colors={0x38695d,0x965036,0x42587c,0x8c4a49,0x755180,0x355d65,0x78623a,0x865035,0x415381,0x7d3445};
   static final int L=14,R=164,W=124;
   String choice="";
   final Map<Integer,String> drafts=new HashMap<>();
   void keepDraft(){if(edit!=null)drafts.put(slot,edit.getText());}
-  String[] d;int x,y,ticks,chapter=-1;
+  String[] d;int x,y,ticks,sheet,chapter=-1;
   net.minecraft.client.gui.widget.TextFieldWidget edit;
   Diary(String[] data){super(Text.literal("Наш дневник"));d=data;}
   public boolean shouldPause(){return false;}
   public void tick(){if(++ticks%60==0)send("refresh");}
   void turn(int target){
    if(target<0||target>=left.length||target==tab)return;
-   keepDraft();choice="";tab=target;chapter=-1;edit=null;setFocused(null);clearChildren();init();
+   keepDraft();choice="";sheet=0;tab=target;chapter=-1;edit=null;setFocused(null);clearChildren();init();
    client.getSoundManager().play(net.minecraft.client.sound.PositionedSoundInstance.master(net.minecraft.sound.SoundEvents.ITEM_BOOK_PAGE_TURN,1f,.5f));
   }
   void save(){
@@ -109,8 +109,17 @@ public class Journal implements ClientModInitializer {
   void btn(int dx,int dy,int w,String text,String act,String help){
    boolean bookmark=dy<0;
    int t=bookmark?Integer.parseInt(act.substring(1)):0;
-   boolean chosen=bookmark&&(tab==t||tab==10&&t==7||tab==11&&t==4);
+   boolean chosen=bookmark&&(tab==t||(tab==10||tab>=12&&tab<=14)&&t==7||tab==11&&t==4||tab>=15&&t==0);
    var btn=new Bookmark(x+dx,y+dy-(chosen?3:0),w,text,bookmark?chosen?0xb76a27:colors[t]:0,v->{
+    if(act.equals("panel")){
+     close();ClientPlayNetworking.send(new net.donila.friend.okno.ОкноБориОткрыть());return;
+    }
+    if(act.startsWith("view")||act.equals("sheet")){
+     if(act.equals("sheet"))sheet=(sheet+1)%Math.max(1,(materials().length+13)/14);
+     else ViewPrefs.change(act.charAt(4)-48);
+     setFocused(null);clearChildren();init();return;
+    }
+    if(act.startsWith("slot")){category=act.charAt(4)-48;setFocused(null);clearChildren();init();return;}
     if(act.startsWith("pick")){choice=act.substring(4);setFocused(null);clearChildren();init();return;}
     if(act.equals("#9")&&tab==9){choice="";chapter=-1;setFocused(null);clearChildren();init();return;}
     if(act.startsWith("#")){turn(Integer.parseInt(act.substring(1)));return;}
@@ -122,7 +131,7 @@ public class Journal implements ClientModInitializer {
      choice="";chapter=act.equals("nextstory")&&chapter==5?num(43):Math.clamp(chapter+(act.equals("backstory")?-1:1),0,Math.min(5,num(43)));
      setFocused(null);clearChildren();init();return;
     }
-    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild|wear[0-4]|extend[0-2]|pauseextend|stopextend|investigate|keeper|wanderer"))close();
+    if(!act.matches("s[0-9]|j[0-9]+|next|voice|canceltrip|master|mute|off|track|base|pausebuild|dress[0-3][0-7]|design|undress|eplot|estart|epause|eabort|wear[0-4]|extend[0-2]|pauseextend|stopextend|investigate|keeper|wanderer"))close();
     send(act);
    });
    if(help!=null)btn.setTooltip(net.minecraft.client.gui.tooltip.Tooltip.of(Text.literal(help)));
@@ -130,13 +139,15 @@ public class Journal implements ClientModInitializer {
   }
   void full(int side,int dy,String text,String act,String help){btn(side,dy,W,text,act,help);}
   int num(int idx){return Integer.parseInt(d[idx]);}
+  String[] materials(){return d[tab==13?88:89].split("[|]");}
   protected void init(){
    x=width/2-150;y=height/2-91;
    for(int t=0;t<tabs.length;t++)btn(1+t*30,-15,29,tabs[t],"#"+t,left[t]);
    if(tab>0)btn(L,172,26,"←","#"+(tab-1),"Назад · ←");
-   if(tab<11)btn(R+W-26,172,26,"→","#"+(tab+1),"Вперёд · →");
+   if(tab<left.length-1)btn(R+W-26,172,26,"→","#"+(tab+1),"Вперёд · →");
    switch(tab){
     case 0->{
+     full(L,146,"Панель и сумка","#15","Метки, инвентарь, окно Бори и настройки");
      full(R,83,"Поговорить","talk",null);full(R,102,"Угостить","gift","Яблоко, хлеб, морковь или жареная треска в руке");
      btn(R,121,60,d[11],"track",null);btn(R+64,121,60,"Лагерь","base","Записать координаты текущего места");
      btn(R,140,60,d[9],"mute",null);btn(R+64,140,60,d[10],"off",null);
@@ -181,9 +192,19 @@ public class Journal implements ClientModInitializer {
        full(R,116,"Вершина","route3","Поднимитесь на 32 блока вверх под открытым небом в 96 блоках от старта и вернитесь.");
       }else full(R,96,"Завершить без награды","canceltrip","Остановить экспедицию.");
      }
-     full(L,116,"Материалы","supplies","Показать список в чате");full(L,144,"Улучшить дом","#10",null);full(R,144,"К отчёту","#6",null);
+     full(L,116,"Материалы","#13","Смета с учётом сумки");full(L,144,"Улучшить дом","#10",null);full(R,144,"К отчёту","#6",null);
     }
-    case 8->{for(int i=0;i<5;i++)full(L,36+i*25,(i==num(44)?"✓ ":d[45].charAt(i)=='0'?"Закрыто · ":"")+Trails.clothes[i],"wear"+i,Trails.locks[i]);}
+    case 8->{
+     int row=0;
+     for(int i=0;i<Wardrobe.names[category].length;i++){
+      String name=Wardrobe.names[category][i];if(name.isEmpty())continue;
+      int g=Wardrobe.gate[category][i];
+      String prefix=i==(num(44)>>(4*category)&15)?"✓ ":d[45].charAt(g)=='0'?"Закрыто · ":"";
+      full(L,29+row++*19,prefix+name,"dress"+category+i,Wardrobe.conditions[g]);
+     }
+     for(int j=0;j<4;j++)full(R,31+21*j,(category==j?"✓ ":"")+Wardrobe.slots[j],"slot"+j,Wardrobe.names[j][num(44)>>(4*j)&15]);
+     full(R,147,"Снять всё","undress","Все вещи останутся в гардеробе");
+    }
     case 9->{
      if(chapter<0)chapter=num(43);
      if(chapter>0)btn(L,149,58,"Ранее","backstory",null);
@@ -205,7 +226,42 @@ public class Journal implements ClientModInitializer {
       full(L,59+j*26,(done?"✓ ":"")+Trails.projects[j],"extend"+j,done?"Готово":Trails.costs[j]+". Нажми, чтобы начать.");
      }
      else {full(L,98,d[49].equals("На паузе")?"Продолжить":"Пауза","pauseextend","Сохранить ход работ");full(L,119,"Остановить","stopextend","Установленные блоки останутся.");}
-     full(L,147,"К дому","#7",null);
+     full(L,147,"К дому","#7",null);full(R,147,"Усадьба","#12","Загон, кузница, шахта и большой дом");
+    }
+    case 12->{
+     if(num(79)<6){
+      if(d[80].equals("idle")){
+       full(L,102,"Разметить здесь","eplot","Смотри вдоль участка. Вход в трёх блоках впереди.");
+       full(L,123,"Строить","estart","Спишет еду и прочность. Шахта заменит землю и камень.");
+      }else{
+       boolean paused=d[80].equals("pause");
+       full(L,102,paused?"Продолжить":"Пауза","epause",null);
+       if(paused)full(L,123,"Отменить проект","eabort","Уже поставленные блоки останутся. Еда не вернётся.");
+      }
+      full(R,147,"Материалы","#14","Сумка, рюкзак и остаток работ");
+     }
+     full(L,147,"К улучшениям","#10",null);
+    }
+    case 13,14->{
+     full(L,147,tab==13?"К дому":"К усадьбе",tab==13?"#7":"#12",null);
+     if(materials().length>14)full(R,147,"Далее · "+(sheet+1)+"/"+((materials().length+13)/14),"sheet",null);
+     if(tab==13&&d[41].equals("idle"))full(L,124,"Проект · "+new String[]{"Ель","Тёмный дуб","Вишня"}[num(87)],"design","Сменить проект. Прежняя разметка сбросится.");
+    }
+    case 15->{
+     full(L,56,"Окно Бори · H","panel","Открыть исходную панель с видом от лица Бори");
+     full(L,77,"Сумка · "+d[91]+" / 9","bag","Припасы для построек и еды");
+     full(L,98,"Покормить из сумки","feedbag","Хлеб, жареная треска или лосось");
+     full(L,119,"Оформление","#16","Шрифт, размер стопок и HUD");
+     full(L,140,"К спутнику","#0",null);
+     full(R,56,"Запомнить место","mark","Посмотри на землю не дальше 6 блоков");
+     full(R,77,"Иди сюда","walkmark","Идти на указанный блок");
+     full(R,98,"Это твоя кровать","bedmark","Посмотри на свободную кровать");
+     full(R,119,"Поставь из сумки","markplace","Первая подходящая стопка. Доски, камень, стекло, факел или фонарь.");
+     btn(R,140,60,"Снять","unmark","Убрать метку");btn(R+64,140,60,"Передать","releasecat","Освободить Борю для другого игрока");
+    }
+    case 16->{
+     var names=ViewPrefs.labels();for(int i=0;i<8;i++)full(i<4?L:R,40+24*(i%4),names[i],"view"+i,"Нажми для переключения");
+     full(L,146,"К панели","#15",null);
     }
     case 11->{
      btn(L,145,57,"Ранее","prior","Черновики хранятся до закрытия дневника.");btn(L+62,145,62,"Дальше","after","Черновики хранятся до закрытия дневника.");
@@ -219,15 +275,15 @@ public class Journal implements ClientModInitializer {
   void text(DrawContext c,int dx,int dy,int w,String s,int color){
    if(s.isEmpty())return;
    var m=c.getMatrices();m.push();m.translate(x+dx,y+dy,0);
-   float f=Math.min(1f,(float)w/Math.max(1,textRenderer.getWidth(s)));m.scale(f,f,1);
+   float f=Math.min(ViewPrefs.letters/100f,(float)w/Math.max(1,textRenderer.getWidth(s)));m.scale(f,f,1);
    c.drawText(textRenderer,s,0,0,color,false);m.pop();
   }
   void line(DrawContext c,int side,int dy,String s,int color){text(c,side,dy,W,s,color);}
   void para(DrawContext c,int side,int dy,int limit,String s,int color){
    var rows=textRenderer.wrapLines(Text.literal(s),W);
-   float f=Math.min(1,limit/(float)Math.max(1,rows.size()));
+   float f=Math.min(ViewPrefs.letters/100f,limit/(float)Math.max(1,rows.size()));
    var m=c.getMatrices();m.push();m.translate(x+side,y+dy,0);m.scale(f,f,1);
-   if(f<1)rows=textRenderer.wrapLines(Text.literal(s),(int)(W/f));
+   if(f!=1)rows=textRenderer.wrapLines(Text.literal(s),(int)(W/f));
    int row=0;for(var txt:rows)c.drawText(textRenderer,txt,0,14*row++,color,false);m.pop();
   }
   void bar(DrawContext c,int dy,String label,int value,int max,int tint){
@@ -266,7 +322,7 @@ public class Journal implements ClientModInitializer {
      bar(c,61,"Здоровье",num(37),num(38),0xb74732);
      bar(c,83,"Сытость",num(39),10,0xc57826);
      bar(c,105,"Силы",num(40),10,0x367466);
-     para(c,L,130,3,d[23],FAINT);
+     line(c,L,130,d[92].isEmpty()?d[23]:d[92],FAINT);
      line(c,R,32,"День "+d[42]+" · "+d[8].substring(d[8].indexOf("Вместе")),RUST);line(c,R,46,d[3].equals("—")?"Отдыхает":d[3],TEAL);
      line(c,R,60,d[2],INK);line(c,R,72,d[5],FAINT);
     }
@@ -289,10 +345,7 @@ public class Journal implements ClientModInitializer {
     }
     case 7->{para(c,L,32,3,d[34],TEAL);para(c,R,32,3,d[31],INK);}
     case 8->{
-     line(c,R,32,Trails.clothes[num(44)],TEAL);
-     line(c,R,46,d[46],RUST);
-     para(c,R,60,5,"Первые две главы открывают шарф и бант. За поход получишь ранец. Звезда ждёт в финале.",INK);
-     para(c,R,132,2,d[47].isBlank()?"Выбери вещь слева.":d[47],RUST);
+     para(c,R,117,2,d[47].isBlank()?"Выбери категорию и вещь.":d[47],RUST);
     }
     case 9->{
      line(c,L,32,Trails.titles[chapter],TEAL);para(c,L,46,7,Trails.story[chapter],INK);
@@ -305,6 +358,35 @@ public class Journal implements ClientModInitializer {
      if(num(48)>0){line(c,L,60,Trails.projects[num(48)-1],TEAL);para(c,L,74,3,d[49],RUST);}
      for(int j=0;j<3;j++){line(c,R,32+j*42,Trails.projects[j],TEAL);para(c,R,46+j*42,2,Trails.costs[j],INK);}
      line(c,L,135,d[47],RUST);
+    }
+    case 12->{
+     int j=num(79);
+     line(c,L,32,(j==6?"":(j+1)+"/6 · ")+Estate.names[j],TEAL);
+     if(j==6){
+      para(c,L,60,5,"Все шесть проектов готовы. В гардеробе открыта корона долины.",INK);
+      for(int a=0;a<6;a++){line(c,R,32+a*22,Estate.names[a],TEAL);line(c,R,43+a*22,d[a<4?83+a:89+a],INK);}
+     }else{
+      para(c,L,46,2,d[81],INK);
+      para(c,L,74,2,d[82].isBlank()?d[47]:d[82],RUST);
+      line(c,R,32,Estate.width[j]+" × "+Estate.length[j]+" · высота "+Estate.height[j],TEAL);
+      line(c,R,46,"Хлеб / рыба × "+Supplies.meals[j+1]+(j==0?" + 16 пшеницы":""),INK);
+      line(c,R,60,Estate.tools[j],INK);line(c,R,74,"Износ · "+8*(j+2),INK);
+      para(c,R,88,4,j==2?"Кот выроет спуск на 8 блоков. Проверь породу под участком.":"Сначала три улучшения. Встань лицом к площадке в 48 блоках от дома.",RUST);
+     }
+    }
+    case 13,14->{
+     var rows=materials();if(sheet*14>=rows.length)sheet=0;
+     for(int i=0;i<14&&i+sheet*14<rows.length;i++){
+      var r=rows[i+sheet*14];if(!r.isEmpty())line(c,i<7?L:R,30+(i%7)*13,r.substring(1),r.startsWith("+")?TEAL:RUST);
+     }
+     line(c,R,128,"Есть / нужно · с сумкой",FAINT);
+     if(tab==14)line(c,L,128,"Запас включён в смету",TEAL);
+    }
+    case 15->{
+     line(c,L,32,d[92].isBlank()?d[0]:d[92],TEAL);line(c,R,32,d[90],RUST);
+    }
+    case 16->{
+     para(c,R,136,2,"Изменения сохраняются на этом устройстве.",TEAL);
     }
     case 11->{
      line(c,L,32,"Лист "+(slot+1)+" из 8",TEAL);line(c,L,46,d[58+2*slot],FAINT);
